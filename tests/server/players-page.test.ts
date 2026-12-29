@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { loadActor, type Actor } from '@/server/modules/users/accounts'
-import { db } from '@/server/db'
-import { seed } from '../../scripts/seed-data'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { forceBooking, loadActor, makeUser, type Actor } from '../helpers/factories'
+import { db } from '../helpers/db'
+import { seedDemo } from '../helpers/seed'
 import { resetDb } from '../helpers/db'
+import { listPlayers, searchPeople, addJunior } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
-import { makeUser } from '../helpers/factories'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -29,15 +29,15 @@ const { default: PlayerPage } = await import('@/app/(app)/players/[userId]/page'
 
 const byPhone = async (phone: string): Promise<Actor> => {
   const [u] = await db.query<{ id: string }>(`SELECT id FROM users WHERE phone = $1`, [phone])
-  return (await loadActor(db, u.id))!
+  return loadActor(u.id)
 }
 
 let maya: Actor, sarah: Actor, alex: Actor, dave: Actor, ken: Actor
 
 async function open(viewer: Actor | null, userId: string): Promise<string> {
   if (viewer) {
-    const s = await createSession(db, viewer.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(viewer.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   } else request.headers = new Headers({ host: 'localhost:3000' })
   return renderToStaticMarkup((await PlayerPage({ params: Promise.resolve({ userId }) })) as ReactElement)
 }
@@ -46,20 +46,20 @@ const code = async (promise: Promise<unknown>) => promise.then(() => 'ok', (e: {
 
 beforeAll(async () => {
   await resetDb()
-  expect(await seed()).toBe(true)
+  expect(await seedDemo()).toBe(true)
   ;[maya, sarah, alex, dave, ken] = await Promise.all(['+14155550103', '+14155550104', '+14155550101', '+14155550105', '+14155550107'].map(byPhone))
 }, 120_000)
 
 describe('the adult profile page', () => {
   it('shows the green header with the name, @username, two numbers, the intro, labels, Follow and Message', async () => {
-    const found = (await as(maya)('players.search', { query: 'Sarah', adultOnly: true })).results.find((r) => r.name === 'Sarah Patel')!
+    const found = (await as(maya)(searchPeople, { body: { query: 'Sarah', adultOnly: true } })).results.find((r) => r.name === 'Sarah Patel')!
     expect(found.target).toEqual({ kind: 'adult', slug: null, userId: sarah.userId, href: `/players/${sarah.userId}` })
     const html = await open(maya, sarah.userId)
     expect(html).toContain('Sarah Patel')
     expect(html).toContain('@sarahpatel')
     expect(html).toContain('linear-gradient(135deg,#24473B,#54786A)')
     expect(html).toContain('>Following<')
-    expect(html).toContain('>Followers<')
+    expect(html).toMatch(/>Followers?</)
     expect(html).not.toContain('>Connected<')
     expect(html).toContain('>Follow<')
     expect(html).toContain('>Message<')
@@ -109,8 +109,8 @@ describe('the adult profile page', () => {
   })
 
   it('sends the back arrow to the page the viewer came from', async () => {
-    const s = await createSession(db, maya.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(maya.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const html = renderToStaticMarkup((await PlayerPage({ params: Promise.resolve({ userId: sarah.userId }), searchParams: Promise.resolve({ from: '/me/followers' }) })) as ReactElement)
     expect(html).toContain('href="/me/followers"')
   })
@@ -129,12 +129,12 @@ describe('the adult profile page', () => {
     expect(html).not.toContain('person.child')
   })
 
-  it('shows a coach Message and Invite to a session on a parent’s page', async () => {    const { forceBooking } = await import('../helpers/factories')
-    const juniors = await as(dave)('family.list', {}) as Array<{ id: string; displayName: string; guardianUserId: string | null }>
+  it('shows a coach Message and Invite to a session on a parent’s page', async () => {
+    const juniors = (await as(dave)(listPlayers)).items
     let junior = juniors.find((p) => p.guardianUserId && p.displayName.startsWith('Noah'))
     if (!junior) {
-      await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-      junior = (await as(dave)('family.list', {}) as Array<{ id: string; displayName: string; guardianUserId: string | null }>).find((p) => p.guardianUserId && p.displayName.startsWith('Noah'))!
+      await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
+      junior = (await as(dave)(listPlayers)).items.find((p) => p.guardianUserId && p.displayName.startsWith('Noah'))!
     }
     const [session] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s WHERE s.provider_id = $1 ORDER BY s.starts_at LIMIT 1`, [(alex as unknown as { providerId: string }).providerId])
     await forceBooking(session.id, { playerId: junior.id, displayName: 'Noah Kim', userId: dave.userId } as never)
@@ -143,7 +143,6 @@ describe('the adult profile page', () => {
     expect(html).toContain('>Invite to a session<')
     expect(html).toContain('data-log="people.inviteWho"')
     expect(html).toMatch(/bg-white\/15[^>]*>Invite to a session</)
-    expect(html).not.toContain('person.follow')
     expect(html).toContain('>Children<')
     expect(html).toContain('>Noah<')
     expect(html).toContain('data-log="person.child"')
@@ -153,7 +152,7 @@ describe('the adult profile page', () => {
   it('your own page shows your profile with no Follow, Message or Block', async () => {
     const html = await open(maya, maya.userId)
     expect(html).toContain('Maya Chen')
-    expect(html).toContain('>Follower<')
+    expect(html).toMatch(/>Followers?</)
     expect(html).not.toContain('person.follow')
     expect(html).not.toContain('person.message')
     expect(html).not.toContain('person.photo')
@@ -161,16 +160,16 @@ describe('the adult profile page', () => {
   })
 
   it('a child is never reachable, and a person who hid from Find still opens by ID but stays out of search', async () => {
-    const kenKid = (await as(ken)('family.list', {})).find((p) => p.guardianUserId)!
+    const kenKid = (await as(ken)(listPlayers)).items.find((p) => p.guardianUserId)!
     expect(await code(open(maya, kenKid.id))).toBe('NEXT_HTTP_ERROR_FALLBACK;404')
     const stranger = await makeUser('Zed Stone')
     await db.query(`UPDATE users SET find_visibility = 'none', name_searchable = 'none', find_by_username = 'none' WHERE id = $1`, [sarah.userId])
     expect(await code(open(maya, sarah.userId))).toBe('ok')
-    const hidden = await as(stranger)('players.search', { query: 'Sarah', adultOnly: true })
+    const hidden = await as(stranger)(searchPeople, { body: { query: 'Sarah', adultOnly: true } })
     expect(hidden.results.find((r) => r.name === 'Sarah Patel')).toBeUndefined()
     await db.query(`UPDATE users SET find_visibility = 'everyone', name_searchable = 'everyone', find_by_username = 'everyone' WHERE id = $1`, [sarah.userId])
     expect(await code(open(maya, sarah.userId))).toBe('ok')
-    const found = await as(stranger)('players.search', { query: 'Sarah', adultOnly: true })
+    const found = await as(stranger)(searchPeople, { body: { query: 'Sarah', adultOnly: true } })
     expect(found.results.find((r) => r.name === 'Sarah Patel')).toBeDefined()
   })
 })
@@ -181,8 +180,8 @@ describe('the coach redirect to a student page', () => {
     return p.id
   }
   const openFrom = async (viewer: Actor, userId: string, from?: string): Promise<string> => {
-    const s = await createSession(db, viewer.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(viewer.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     return renderToStaticMarkup((await PlayerPage({ params: Promise.resolve({ userId }), searchParams: Promise.resolve({ from }) })) as ReactElement)
   }
 

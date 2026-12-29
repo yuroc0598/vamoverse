@@ -21,7 +21,7 @@ from app.domains.payments.service.paid_fix import paid_fixes
 from app.domains.payments.service.plans import fee_label
 from app.domains.payments.types import MoneyMonth, MonthCsv
 from app.shared.format import format_money
-from app.shared.time import add_days, format_date_time, zoned_parts, zoned_to_utc
+from app.shared.time import format_date_time, zoned_parts, zoned_to_utc
 from app.shared.wording import (
     MONEY_LINE_LABELS,
     MONEY_ROW_COPY,
@@ -213,11 +213,3 @@ async def money_month_csv(db: Db, provider_id: str, month: str) -> MonthCsv:
             )
         )
     return MonthCsv(filename=f"vamoverse-{month}.csv", csv="\r\n".join(lines) + "\r\n")
-
-
-def month_of(date: str) -> str:
-    return date[:7]
-
-
-def previous_month_of(month: str) -> str:
-    return month_of(add_days(f"{month}-01", -1))

@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
 
@@ -28,8 +27,8 @@ const { HowIGetPaidRow } = await import('@/app/(app)/money/how-i-get-paid-row')
 beforeEach(resetDb)
 
 async function signIn(userId: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 
 describe('Money: r6 Emerald header and white sheet', () => {

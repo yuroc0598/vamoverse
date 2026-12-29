@@ -6,7 +6,7 @@ if [ -z "${PYTHON:-}" ]; then
   ./run.sh install && "$PYTHON" -m pip install --quiet --disable-pip-version-check -e '.[dev]' || exit 1
 fi
 PATHS=("$@")
-[ $# -eq 0 ] && PATHS=(app tests)
+[ $# -eq 0 ] && PATHS=(app scripts tests)
 TYPED=()
 for path in "${PATHS[@]}"; do [ "$path" = tests ] || TYPED+=("$path"); done
 failed=0

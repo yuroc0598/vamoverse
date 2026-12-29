@@ -1,14 +1,8 @@
 import { createHash, randomBytes } from 'crypto'
-import { db } from '@/server/db'
-import { appUrl } from '@/server/config'
-import { OAUTH_BASE_PATH } from '@/server/mcp/oauth/config'
-import { getOAuthAuth } from '@/server/mcp/oauth/instance'
-import { ensureOAuthUser, createOAuthLoginSession, oauthSessionCookie } from '@/server/mcp/oauth/users'
-import type { Actor } from '@/server/modules/users/accounts'
+import type { Actor } from '../helpers/factories'
+import { seed } from '../helpers/seed'
 
 export const TEST_ORIGIN = 'http://localhost:3000'
-
-if (appUrl() !== TEST_ORIGIN) throw new Error(`oauth test helper expects appUrl ${TEST_ORIGIN}`)
 
 let ipCounter = 0
 export const uniqueIp = (): string => `203.0.113.${++ipCounter % 250 + 1}`
@@ -25,8 +19,7 @@ export async function oauthCall(
   opts: { method?: string; body?: unknown; form?: Record<string, string>; cookie?: string; ip?: string } = {},
 ): Promise<HandlerResponse> {
   const headers = new Headers()
-  const ip = opts.ip ?? uniqueIp()
-  headers.set('x-forwarded-for', ip)
+  headers.set('x-forwarded-for', opts.ip ?? uniqueIp())
   if (opts.cookie) headers.set('cookie', opts.cookie)
   let body: string | undefined
   if (opts.form) {
@@ -36,13 +29,11 @@ export async function oauthCall(
     headers.set('content-type', 'application/json')
     body = JSON.stringify(opts.body)
   }
-  const res = await getOAuthAuth().handler(
-    new Request(`${TEST_ORIGIN}${OAUTH_BASE_PATH}${path}`, {
-      method: opts.method ?? (body === undefined ? 'GET' : 'POST'),
-      headers,
-      body,
-    }),
-  )
+  const res = await fetch(`${process.env.API_URL ?? ''}/api/oauth${path}`, {
+    method: opts.method ?? (body === undefined ? 'GET' : 'POST'),
+    headers,
+    body,
+  })
   const text = await res.text()
   let json: unknown = null
   try {
@@ -74,9 +65,8 @@ export async function registeredClient(opts: { redirectUri?: string; redirectUri
 }
 
 export async function loggedInCookie(actor: Actor): Promise<string> {
-  await ensureOAuthUser(db, { id: actor.userId, email: actor.email, name: actor.displayName })
-  const session = await createOAuthLoginSession(actor.userId)
-  return oauthSessionCookie(session.token)
+  const made = (await seed('oauthLogin', { userId: actor.userId })) as { cookie: string }
+  return made.cookie
 }
 
 export function authorizeQuery(params: Record<string, string>): string {

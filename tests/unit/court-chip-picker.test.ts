@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { CourtChipPicker } from '@/components/court-chip-picker'
-import type { Court } from '@/server/modules/providers/courts'
+import type { Court } from '@/api/types.gen'
 
 const courts = [
   { id: 'crt_a', name: 'Fremont Tennis Center', address: null, notes: null, bookingUrl: null, bookingNote: null, active: true, latitude: 37.5, longitude: -122, placeId: null },

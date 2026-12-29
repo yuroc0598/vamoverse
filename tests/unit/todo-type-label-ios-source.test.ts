@@ -18,8 +18,9 @@ describe('To-do cards match the final mock card, both clients (Build 87 #2)', ()
   it('derives a colored chip from item.kind with join_request kept and no server labels', () => {
     expect(web).toContain("join_request: 'Booking'")
     expect(web).toContain('<span data-todo-kind={item.kind} className="text-emerald-pearl-emerald-green">{todoKindLabel(item.kind)}</span>')
-    const thread = readFileSync('src/server/modules/calendar/todo-thread.ts', 'utf8')
-    expect(thread).not.toContain('kindLabel')
+    const py = ['coach_cards', 'card_parts', 'todo_thread', 'todo_list', 'todo_completion'].map((n) => readFileSync(`backend/app/domains/todo/service/${n}.py`, 'utf8')).join('\n')
+    expect(py).toContain('"kind"')
+    expect(py).not.toContain('kindLabel')
   })
 
   it('keeps a separate timestamp with task and a single context line', () => {

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
 from app.core import settings, text
 
@@ -13,8 +13,6 @@ ASSISTANT_SCOPES = (
     "write",
 )
 
-
-OAUTH_ALLOWED_SCOPES: Any = ["read", "write", "offline_access"]
 
 OAUTH_TOKEN_PREFIX = "vamo_at_"
 

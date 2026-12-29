@@ -138,42 +138,6 @@ async def test_pair_close_ends_lesson_requests(database: db.Db) -> None:
     assert {r["id"]: r["status"] for r in rows} == {wanted: "expired", queued: "expired"}
 
 
-async def test_child_close_ends_only_that_child_requests(database: db.Db) -> None:
-    teacher = await _coach()
-    parent = await world.player("Dave Kim")
-    assert teacher["providerId"] is not None
-    noah = await world.junior(parent, "Noah", 2016)
-    leo = await world.junior(parent, "Leo", 2018)
-    group = await world.lesson(teacher, audience="all", capacity=10)
-    session_id = await _session_id(group["offering"]["id"])
-    [noah_row] = await db.db.query("SELECT id FROM players WHERE id = $1", [noah["id"]])
-    await db.db.query(
-        "INSERT INTO bookings (id, session_id, offering_id, provider_id, player_id, player_name, booked_by_user_id, status, price_cents)"
-        " VALUES ($1, $2, $3, $4, $5, 'Noah', $6, 'requested', 0)",
-        [new_id("bkg"), session_id, group["offering"]["id"], teacher["providerId"], noah_row["id"], parent["userId"]],
-    )
-    [leo_row] = await db.db.query("SELECT id FROM players WHERE id = $1", [leo["id"]])
-    await db.db.query(
-        "INSERT INTO bookings (id, session_id, offering_id, provider_id, player_id, player_name, booked_by_user_id, status, price_cents)"
-        " VALUES ($1, $2, $3, $4, $5, 'Leo', $6, 'requested', 0)",
-        [new_id("bkg"), session_id, group["offering"]["id"], teacher["providerId"], leo_row["id"], parent["userId"]],
-    )
-    wanted = new_id("lrq")
-    await db.db.query(
-        "INSERT INTO lesson_requests (id, coach_provider_id, player_id, booked_by_user_id, status) VALUES ($1, $2, $3, $4, 'requested')",
-        [wanted, teacher["providerId"], noah_row["id"], parent["userId"]],
-    )
-    async with tx() as t:
-        done = await blocks_svc.end_child_requests(t, noah_row["id"])
-    assert done["closed"] == {"bookings": 1, "lessonRequests": 1}
-    assert len(done["bookingIds"]) == 1 and done["lessonRequestIds"] == [wanted]
-    [noah_booking] = await db.db.query("SELECT status FROM bookings WHERE player_id = $1", [noah_row["id"]])
-    [leo_booking] = await db.db.query("SELECT status FROM bookings WHERE player_id = $1", [leo_row["id"]])
-    assert (noah_booking["status"], leo_booking["status"]) == ("declined", "requested")
-    [request] = await db.db.query("SELECT status FROM lesson_requests WHERE id = $1", [wanted])
-    assert request["status"] == "expired"
-
-
 async def test_cancel_for_move_is_free_and_quiet(database: db.Db) -> None:
     teacher = await _coach()
     parent = await world.player("Maya Chen")

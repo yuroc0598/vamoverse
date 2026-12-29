@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { Actor } from '@/server/modules/users/accounts'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import type { Actor } from '../helpers/factories'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { addJunior, createBooking } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 import { BookPanel } from '@/app/(public)/s/[id]/book-panel'
 import type { SessionWithOptions } from '@/api/types.gen'
@@ -31,7 +31,7 @@ async function family() {
   await verifySafety(coach)
   const payer = await makeUser('Dave')
   const birthDate = `${new Date().getUTCFullYear() - 10}-03-01`
-  const kid = (displayName: string) => as(payer)('family.addJunior', { displayName, birthDate, guardianConsent: true, level: { tier: 'green_ball' } })
+  const kid = (displayName: string) => as(payer)(addJunior, { body: { displayName, birthDate, guardianConsent: true, level: { tier: 'green_ball' } } })
   const noah = await kid('Noah Kim')
   const leo = await kid('Leo Kim')
   const slot = async (kind: 'private' | 'hitting' | 'group', startTime: string) => (await makeSeries(coach, {
@@ -42,7 +42,7 @@ async function family() {
 
 async function html(actor: Actor | null, id: string, players?: string) {
   request.headers = actor
-    ? new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, actor.userId, 'web')).token}` })
+    ? new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await webSession(actor.userId)).cookie}` })
     : new Headers({ host: 'localhost:3000' })
   return renderToStaticMarkup(await SessionPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({ players }) }))
 }
@@ -78,7 +78,7 @@ it('asks for one player on a private lesson and still permits multiple selection
 it('keeps a separate paid-hitting booking open for an eligible sibling without exposing either child to another viewer', async () => {
   const { payer, noah, leo, slot } = await family()
   const sessionId = await slot('hitting', '10:00')
-  const book = (playerId: string) => as(payer)('bookings.create', { sessionId, playerIds: [playerId], method: 'cash' })
+  const book = (playerId: string) => as(payer)(createBooking, { body: { sessionId, playerIds: [playerId], method: 'cash' } })
   const first = await book(noah.id)
   const afterFirst = await html(payer, sessionId, leo.id)
   expect(afterFirst).toContain(`/b/${first.booking.id}`)

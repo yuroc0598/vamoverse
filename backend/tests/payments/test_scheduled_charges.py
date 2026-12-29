@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from app.core import clock, db
 from app.domains.payments.repo import core as core_repo
-from app.domains.payments.service.core import MAX_CHARGE_ATTEMPTS, drop_scheduled_charge, move_scheduled_charge
+from app.domains.payments.service.core import MAX_CHARGE_ATTEMPTS, move_scheduled_charge
 from tests import world
 
 
@@ -55,12 +55,3 @@ async def test_move_to_future_holds_move_to_past_releases(database: db.Db) -> No
     past = clock.business_now() - timedelta(days=1)
     assert await move_scheduled_charge(database, booking_id=bid, new_charge_at=past) == 1
     assert pay["id"] in await _pending_ids(database)
-
-
-async def test_drop_removes_from_pending_twice_safe(database: db.Db) -> None:
-    bid = await _booking_with_charge(database, None)
-    [pay] = await database.query("SELECT id FROM payments WHERE booking_id = $1", [bid])
-    assert pay["id"] in await _pending_ids(database)
-    assert await drop_scheduled_charge(database, booking_id=bid) == 1
-    assert pay["id"] not in await _pending_ids(database)
-    assert await drop_scheduled_charge(database, booking_id=bid) == 0

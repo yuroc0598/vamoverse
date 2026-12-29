@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
 import { disconnectQuestion, disconnectedToast } from '@/lib/agent-disconnect'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
@@ -34,8 +34,8 @@ beforeEach(resetDb)
 
 async function signedIn(name = 'Maya Chen') {
   const user = await makeUser(name)
-  const s = await createSession(db, user.userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(user.userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return user
 }
 
@@ -132,8 +132,8 @@ describe('connect screens', () => {
   it('shows role-specific copy on the consent page', async () => {
     vi.stubEnv('VAMO_CONNECTOR', '1')
     const coach = await makeProvider('Coach Alex')
-    const s = await createSession(db, coach.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(coach.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     await seedClient()
     const html = renderToStaticMarkup(await ConsentPage({ searchParams: Promise.resolve({ client_id: 'claude', oauth_query: 'scope=read+write' }) }))
     expect(html).toMatch('See your calendar, students and messages')
@@ -190,9 +190,9 @@ describe('connect screens', () => {
     const { authorizeQuery, oauthCall, pkce, registeredClient, TEST_ORIGIN } =
       await import('./mcp-oauth-helpers')
     const user = await makeUser('Maya Page')
-    const s = await createSession(db, user.userId, 'web')
+    const s = await webSession(user.userId)
     const { loggedInCookie: oauthCookieFor } = await import('./mcp-oauth-helpers')
-    const cookie = `${webCookieName()}=${s.token}; ${await oauthCookieFor(user)}`
+    const cookie = `${webCookieName()}=${s.cookie}; ${await oauthCookieFor(user)}`
     request.headers = new Headers({ host: 'localhost:3000', cookie })
     const dcr = await registeredClient({ name: 'Claude', redirectUri: 'https://claude.ai/api/mcp/auth_callback' })
     await db.query(
@@ -213,7 +213,7 @@ describe('connect screens', () => {
       code_challenge: challenge, code_challenge_method: 'S256', resource: `${TEST_ORIGIN}/api/mcp`,
     })
     const authRes = await oauthCall(`/oauth2/authorize?${query}`, { cookie })
-    const redirectUrl = new URL(authRes.headers.get('location') ?? '', TEST_ORIGIN)
+    const redirectUrl = new URL(authRes.headers.get('location') ?? (authRes.json as { url?: string } | null)?.url ?? '', TEST_ORIGIN)
     const params: Record<string, string> = { client_id: 'claude' }
     for (const [k, v] of new URLSearchParams(redirectUrl.search)) params[k] = v
     request.headers = new Headers({ host: 'localhost:3000', cookie,

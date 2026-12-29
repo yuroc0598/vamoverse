@@ -4,47 +4,11 @@ import type { HowToPay } from '@/api/types.gen'
 import { EP } from '@/components/emerald/styles'
 import { sendStateOf } from '@/components/offer-sheet'
 import {
-  CLASS_WAITLIST_COPY,
-  INVITE_COPY,
-  JOIN_REQUEST_COPY,
-  LESSON_REQUEST_COPY,
-  OFFER_COPY,
-  LESSON_PICK_COPY,
-  admitBodyOf,
-  admitTitleOf,
-  cancelTermsLine,
-  formatHeldUntil,
-  firstNameOf,
-  formatUntilCompact,
-  heldOffersLine,
-  inviteTooLateLine,
-  joinAcceptNotice,
-  joinChangedBox,
-  joinDeclineBody,
-  joinDeclineTitle,
-  joinLetInBody,
-  joinLetInConfirm,
-  joinLetInTitle,
-  joinSentLine,
-  joinSpotsLine,
-  joinWaitlistedNotice,
-  leaveWaitlistLine,
-  lessonRequestButton,
-  changeNewsRich,
-  lessonRequestTitle,
-  limitFloorLine,
-  offerOpenedLine,
-  offeredSpotsLine,
-  quoteNewsLines,
-  removedOffWaitlistLine,
-  savedOfferedLine,
-  seriesDatesLine,
-  shortDayOf,
-  waitlistPlaceLine,
-  weekdaySeriesLine,
-  offerCardLabel,
+  CLASS_WAITLIST_COPY, INVITE_COPY, JOIN_REQUEST_COPY, LESSON_REQUEST_COPY, OFFER_COPY, LESSON_PICK_COPY, admitBodyOf, admitTitleOf, cancelTermsLine,
+  formatHeldUntil, firstNameOf, formatUntilCompact, heldOffersLine, inviteTooLateLine, joinAcceptNotice, joinSentLine, leaveWaitlistLine,
+  lessonRequestButton, changeNewsRich, lessonRequestTitle, limitFloorLine, offerOpenedLine, removedOffWaitlistLine, savedOfferedLine, seriesDatesLine,
+  shortDayOf, waitlistPlaceLine, weekdaySeriesLine, offerCardLabel,
 } from '@/lib/format'
-import type { JoinQuote } from '@/lib/waitlist-types'
 
 const requestLesson = readFileSync('src/components/request-lesson.tsx', 'utf8')
 const bookByDate = readFileSync('src/app/(public)/p/[slug]/book-by-date.tsx', 'utf8')
@@ -60,24 +24,6 @@ const actions = readFileSync('src/lib/client/actions.ts', 'utf8')
 const calls = readFileSync('src/lib/client/waitlist-calls.ts', 'utf8')
 
 const TZ = 'America/Los_Angeles'
-
-const quote = (over: Partial<JoinQuote> = {}): JoinQuote => ({
-  version: 'v_q1',
-  sessionId: 'ses_nov30',
-  startsAt: '2026-12-01T03:00:00.000Z',
-  endsAt: '2026-12-01T04:30:00.000Z',
-  place: 'Fremont Tennis Center',
-  priceCents: 4500,
-  spotsLeft: 1,
-  capacity: 8,
-  levelNote: 'This group is UTR 6–8. You’re NTRP 3.5, so Alex answers first. Nothing is charged until you’re in.',
-  owesIfAcceptedCents: 4500,
-  freeCancelUntil: '2026-12-07T03:00:00.000Z',
-  lateCancelCents: 4500,
-  cancelState: 'free_until',
-  cancelWindowHours: 24,
-  ...over,
-})
 
 describe('waitlist copy builders', () => {
   it('holds until Tue, Dec 1 at 4:25 AM', () => {
@@ -116,8 +62,6 @@ describe('waitlist copy builders', () => {
     expect(requestLesson).toContain('current.player.lengthMinutes !== null && current.player.priceCents !== null')
   })
   it('counts offered spots one and many', () => {
-    expect(offeredSpotsLine(1)).toBe('1 offered')
-    expect(offeredSpotsLine(2)).toBe('2 offered')
     expect(savedOfferedLine(1)).toBe('Saved. The open spot is offered to the waitlist first.')
     expect(savedOfferedLine(2)).toBe('Saved. The 2 open spots are offered to the waitlist first.')
   })
@@ -137,33 +81,6 @@ describe('waitlist copy builders', () => {
       .toBe('6 of 8 are booked, and Kate and Leo’s offers stay open. That makes 7 players, and Jon will be asked to pay $40.')
     expect(heldOffersLine(['Kate Moss'])).toBe('Kate’s offer stays open')
     expect(heldOffersLine(['Kate Moss', 'Leo Kim'])).toBe('Kate and Leo’s offers stay open')
-  })
-  it('diffs a changed quote price, time, place and terms', () => {
-    const lines = quoteNewsLines(quote(), quote({ priceCents: 6500 }), TZ, 'Alex')
-    expect(lines).toEqual(['It now costs $65, not $45.'])
-    const moved = quoteNewsLines(quote(), quote({ startsAt: '2026-12-01T04:00:00.000Z', endsAt: '2026-12-01T05:30:00.000Z' }), TZ, 'Alex')
-    expect(moved).toEqual(['It now starts Mon, Nov 30, 8:00 PM, not Mon, Nov 30, 7:00 PM.'])
-    const day = quoteNewsLines(quote(), quote({ startsAt: '2026-12-02T03:00:00.000Z', endsAt: '2026-12-02T04:30:00.000Z' }), TZ, 'Alex')
-    expect(day).toEqual(['It now starts Tue, Dec 1, 7:00 PM, not Mon, Nov 30, 7:00 PM.'])
-    expect(quoteNewsLines(quote(), quote({ place: 'Central Park Courts' }), TZ, 'Alex')).toEqual(['It is now at Central Park Courts, not Fremont Tennis Center.'])
-    expect(quoteNewsLines(quote(), quote({ cancelState: 'too_late', freeCancelUntil: null }), TZ, 'Alex')).toEqual(['It’s too late to cancel for free now.'])
-    expect(quoteNewsLines(quote(), quote({ cancelWindowHours: 48 }), TZ, 'Alex')).toEqual(['Alex changed the cancellation terms: free cancelling now ends 48 hours before, not 24.'])
-    expect(quoteNewsLines(quote(), quote({ lateCancelCents: 2000 }), TZ, 'Alex')).toEqual(['Alex changed the cancellation terms: the late fee is now $20, not $45.'])
-    expect(quoteNewsLines(quote(), quote(), TZ, 'Alex')).toEqual([])
-  })
-  it('orders what changed as hours, fee, day, time, place, price', () => {
-    const lines = quoteNewsLines(
-      quote(),
-      quote({ cancelWindowHours: 48, lateCancelCents: 2000, startsAt: '2026-12-02T03:00:00.000Z', endsAt: '2026-12-02T04:30:00.000Z', place: 'Central Park Courts', priceCents: 6500 }),
-      TZ, 'Alex',
-    )
-    expect(lines).toEqual([
-      'Alex changed the cancellation terms: free cancelling now ends 48 hours before, not 24.',
-      'Alex changed the cancellation terms: the late fee is now $20, not $45.',
-      'It now costs $65, not $45.',
-      'It now starts Tue, Dec 1, 7:00 PM, not Mon, Nov 30, 7:00 PM.',
-      'It is now at Central Park Courts, not Fremont Tennis Center.',
-    ])
   })
   it('strikes the old price, time and place in change news', () => {
     const rich = changeNewsRich(
@@ -497,59 +414,12 @@ describe('pick a time (291, 292)', () => {
 })
 
 describe('coach join rows (277, 285, 290, 197)', () => {
-  const row = readFileSync('src/components/join-request-row.tsx', 'utf8')
-
-  it('counts spots left and full like the card', () => {
-    expect(joinSpotsLine(1, 7, 8)).toBe('1 of 8 spots left.')
-    expect(joinSpotsLine(0, 8, 8)).toBe('Full · 8 of 8 booked.')
-    expect(joinSpotsLine(0, 7, 8)).toBe('Full · 7 of 8 booked.')
-  })
-
-  it('boxes what changed since the player asked', () => {
-    expect(joinChangedBox('Ken', 'It now costs $65, not $45.')).toBe(
-      'Changed after Ken asked. It now costs $65, not $45. You can accept once Ken asks again.',
-    )
-  })
-
-  it('lets in over the limit with the held spots named', () => {
-    expect(joinLetInTitle('Ken Ito')).toBe('Let Ken in anyway?')
-    expect(joinLetInConfirm('Ken Ito')).toBe('Let Ken in')
-    expect(joinLetInBody({ group: 'Saturday Match Play', taken: 8, capacity: 8, wouldMake: 9, name: 'Ken Ito', payer: 'Ken Ito', priceCents: 4000, heldOpen: 0 })).toBe(
-      'Saturday Match Play is full (8 of 8). That makes 9 players, and Ken will be asked to pay $40.',
-    )
-    expect(joinLetInBody({ group: 'Saturday Match Play', taken: 7, capacity: 8, wouldMake: 8, name: 'Ken Ito', payer: 'Ken Ito', priceCents: 4000, heldOpen: 1 })).toBe(
-      'Saturday Match Play is full (7 of 8). One spot is offered to the waitlist. That makes 8 players, and Ken will be asked to pay $40.',
-    )
-    expect(joinLetInBody({ group: 'Saturday Match Play', taken: 6, capacity: 8, wouldMake: 7, name: 'Noah Kim', payer: 'Dave Kim', priceCents: 3500, heldOpen: 2 })).toBe(
-      'Saturday Match Play is full (6 of 8). 2 spots are offered to the waitlist. That makes 7 players, and Dave will be asked to pay $35.',
-    )
-  })
 
   it('tells who is in, who waits and who is told, adult and child', () => {
     expect(joinAcceptNotice('Ken Ito', 'Ken Ito', 4500)).toBe('Ken is in and will be asked to pay $45.')
     expect(joinAcceptNotice('Noah Kim', 'Dave Kim', 3500)).toBe('Noah is in. Dave will be asked to pay $35.')
     expect(joinAcceptNotice('Ken Ito', 'Ken Ito', 0)).toBe('Ken is in.')
     expect(joinAcceptNotice('Noah Kim', 'Dave Kim', 0)).toBe('Noah is in.')
-    expect(joinWaitlistedNotice('Ken Ito', 'Ken Ito', 1)).toBe('Ken is #1 on the waitlist and was told. Ken gets the next spot that opens.')
-    expect(joinWaitlistedNotice('Noah Kim', 'Dave Kim', 1)).toBe('Noah is #1 on the waitlist. Dave was told. Noah gets the next spot that opens.')
-    expect(joinDeclineTitle('Ken Ito')).toBe('Decline Ken’s request?')
-    expect(joinDeclineBody('Ken Ito', 'Ken Ito')).toBe('Ken is told. Nothing is booked or charged.')
-    expect(joinDeclineTitle('Noah Kim')).toBe('Decline Noah’s request?')
-    expect(joinDeclineBody('Noah Kim', 'Dave Kim')).toBe('Dave is told. Nothing is booked or charged.')
-  })
-
-  it('rows an asking player with level, price, spots, box and the three answers', () => {
-    expect(row).toContain('send(getCoachJoinRequest, { path: { requestId: bookingId } })')
-    expect(row).toContain('COACH_JOIN_COPY.askingToJoin')
-    expect(row).toContain('joinSpotsLine(card.klass.spotsLeft, card.klass.booked, card.klass.capacity)')
-    expect(row).toContain('joinChangedBox(first, card.changedNote)')
-    expect(row).toContain('acceptJoinRequest(card.requestId, card.version')
-    expect(row).toContain('waitlistJoinRequest(card.requestId, card.version)')
-    expect(row).toContain('declineJoinRequest(card.requestId, card.version)')
-    expect(row).toContain("choose(")
-    expect(row).toContain('joinLetInTitle(name)')
-    expect(row).toContain('joinDeclineTitle(name)')
-    expect(row).not.toContain('Approve')
   })
 })
 

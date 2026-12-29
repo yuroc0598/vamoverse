@@ -52,11 +52,6 @@ export function EpSectionHeading({ children, className, ...props }: React.HTMLAt
   return <h2 className={cn(EP.sectionHeading, className)} {...props}>{children}</h2>
 }
 
-
-export function EpTag({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <span className={cn(EP.tag, className)}>{children}</span>
-}
-
 export function EpMark({ className, variant = 'tile' }: { className?: string; variant?: 'tile' | 'chevron' }) {
   const glyph = (size: number) => (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false" width={size} height={size}>

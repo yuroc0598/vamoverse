@@ -1,7 +1,3 @@
-def family_match(col: str, player: str) -> str:
-    return f"({col} = $2 OR {player} IN (SELECT id FROM players WHERE user_id = $2 OR guardian_user_id = $2))"
-
-
 IS_BLOCKED = "SELECT 1 FROM provider_blocks WHERE provider_id = $1 AND user_id = $2"
 
 COACH_USER = 'SELECT user_id AS "userId" FROM providers WHERE id = $1'

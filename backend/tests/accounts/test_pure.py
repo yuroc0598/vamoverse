@@ -6,12 +6,9 @@ from app.core import settings
 from app.core.errors import AppError
 from app.domains.accounts.service import players as players_svc
 from app.domains.accounts.service.accounts import normalize_about_me, normalize_email, normalize_phone
-from app.domains.accounts.service.calendar_scope import calendar_scope_marker
 from app.domains.accounts.service.chat_boundary import chat_boundary_matches, chat_boundary_of
-from app.domains.accounts.service.find_boundary import GUEST_FIND_BOUNDARY, find_boundary_of
 from app.domains.accounts.service.fixture_otp import fixture_otp_code, fixture_otp_ttl_ms
 from app.domains.accounts.service.passwords import check_password, password_matches, same_secret
-from app.domains.accounts.service.pay_scope import pay_scope_of
 
 SECRETS = {"LINK_SECRET": "test-link-secret", "AUTH_SECRET": "test-auth-secret", "NODE_ENV": "test", "VAMO_FIXTURE_OPT_IN": "self-play"}
 
@@ -28,16 +25,6 @@ def test_chat_boundary_vectors():
     assert chat_boundary_matches("aus_testkey", "E7iDafJcHcUr5ugl6hXBkz") is True
     assert chat_boundary_matches("aus_testkey", "x" * 22) is False
     assert chat_boundary_matches("aus_testkey", None) is False
-
-
-def test_find_boundary_vectors():
-    assert find_boundary_of("aus_testkey") == "e7LH3oFlkyr8gMRJVEL1yR"
-    assert GUEST_FIND_BOUNDARY == "guest"
-
-
-def test_scope_markers_sort_inputs():
-    assert calendar_scope_marker("aus_testkey", "usr_1", [{"key": "b", "label": "B"}, {"key": "a", "label": "A"}]) == "3aykR1Kws74ux8ycC51rFA"
-    assert pay_scope_of("aus_testkey", "usr_1", "bkg_1") == "0gPFPsiQ-GDQGIeMnRPyRA"
 
 
 def test_same_is_length_checked():

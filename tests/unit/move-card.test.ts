@@ -1,29 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/lib/api'
 import {
-  moveAnswerPath,
-  moveAnswersBody,
-  moveCantMakeItBody,
-  moveCantMakeItPath,
-  moveCoachAnswerBody,
-  moveConflictCard,
-  moveConflictNotice,
-  moveDeclinePath,
-  moveDetailPath,
-  moveFirstName,
-  moveInlineDecline,
-  moveCoachAnswer,
-  moveOkBody,
-  moveOf,
-  movePendingPlayers,
-  movePlayerNames,
-  moveRefundCents,
-  moveSingleAnswer,
-  moveToldPlayers,
-  isMoveCard,
-  performMoveButton,
-  type MoveCard,
-  type MoveDeps,
+  moveAnswersBody, moveCantMakeItPath, moveCoachAnswerBody, moveConflictCard, moveConflictNotice, moveDetailPath, moveFirstName, moveInlineDecline,
+  moveCoachAnswer, moveOkBody, moveOf, movePendingPlayers, movePlayerNames, moveToldPlayers, isMoveCard, performMoveButton, type MoveCard, type MoveDeps,
 } from '@/lib/move-card'
 import { moveCard271 } from './move-card-data'
 
@@ -36,7 +15,6 @@ describe('move answers (271)', () => {
   const card = moveCard271()
   it('two pending players need the per-child page, never an inline answer', () => {
     expect(movePendingPlayers(card).map((p) => p.playerId)).toEqual(['ply_noah', 'ply_leo'])
-    expect(moveSingleAnswer(card)).toBeNull()
   })
   it('Noah no and Leo yes send one body with the version text', () => {
     expect(moveAnswersBody(card, [{ playerId: 'ply_noah', choice: 'no' }, { playerId: 'ply_leo', choice: 'yes' }])).toEqual({
@@ -44,25 +22,9 @@ describe('move answers (271)', () => {
       answers: [{ playerId: 'ply_noah', choice: 'no' }, { playerId: 'ply_leo', choice: 'yes' }],
     })
   })
-  it("Noah's refund is his share only", () => {
-    expect(moveRefundCents(card, ['ply_noah'])).toBe(5680)
-    expect(moveRefundCents(card, ['ply_noah', 'ply_leo'])).toBe(11360)
-    expect(moveRefundCents(card, ['ply_unknown'])).toBe(0)
-  })
   it('reads first names for receipts', () => {
     expect(moveFirstName('Noah Kim')).toBe('Noah')
     expect(movePlayerNames(card, ['ply_noah', 'ply_x'])).toEqual(['Noah', 'You'])
-  })
-})
-
-describe('move single answer (27)', () => {
-  it('one pending player answers inline on the card', () => {
-    expect(moveSingleAnswer(solo())?.playerId).toBe('ply_leo')
-  })
-  it('no inline answer once the viewer answered or may not answer', () => {
-    const card = solo()
-    expect(moveSingleAnswer({ ...card, allowed: [] })).toBeNull()
-    expect(moveSingleAnswer({ ...card, players: [{ ...card.players[0]!, answer: 'yes' }] })).toBeNull()
   })
 })
 
@@ -70,12 +32,6 @@ describe("move ok and can't make it (268)", () => {
   const card = moveCard271()
   it('ok keeps the version and the players', () => {
     expect(moveOkBody(card, ['ply_noah'])).toEqual({ version: 'v_a1', playerIds: ['ply_noah'] })
-  })
-  it("can't make it carries only the version, players and the family's own words", () => {
-    expect(moveCantMakeItBody(card, ['ply_noah'])).toEqual({ version: 'v_a1', playerIds: ['ply_noah'] })
-    expect(moveCantMakeItBody(card, ['ply_noah'], { reasonKey: 'sick', note: 'Flu' })).toEqual({
-      version: 'v_a1', playerIds: ['ply_noah'], reasonKey: 'sick', note: 'Flu',
-    })
   })
   it('told players wait for OK', () => {
     const told: MoveCard = { ...card, players: [{ ...card.players[0]!, answer: 'told', allowed: ['ok', 'cant_make_it'] }] }
@@ -163,8 +119,6 @@ describe('move card buttons', () => {
 describe('move card paths', () => {
   const card = moveCard271()
   it('names the answer, decline and cancel pages', () => {
-    expect(moveAnswerPath(card)).toBe('/moves/chg_1/answers')
-    expect(moveDeclinePath(card, 'ply_noah')).toBe('/moves/chg_1/answers?choice=no&player=ply_noah')
     expect(moveCantMakeItPath(card, ['ply_noah'])).toBe('/moves/chg_1/cant-make-it?player=ply_noah')
     expect(moveCantMakeItPath(card, ['ply_noah', 'ply_leo'])).toBe('/moves/chg_1/cant-make-it')
   })

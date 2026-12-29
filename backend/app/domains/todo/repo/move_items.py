@@ -45,7 +45,6 @@ ANSWERED_MOVED = (
     "WHERE b.id = ANY($2) AND b.moved_at <= c.applied_at"
 )
 
-CHANGE_ANSWER_BY = 'SELECT id, answer_by AS "answerBy" FROM move_changes WHERE id = ANY($1)'
 MOVE_OWN_PLAYERS = "SELECT id FROM players WHERE user_id = $1 AND id = ANY($2) AND removed_at IS NULL"
 MOVE_COACH_NAMES = """SELECT c.id, u.display_name AS name FROM move_changes c JOIN providers p ON p.id = c.provider_id
      JOIN users u ON u.id = p.user_id WHERE c.id = ANY($1)"""

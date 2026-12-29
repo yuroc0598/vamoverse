@@ -142,20 +142,6 @@ async def send_drafted_message(dbh: Db, verified: VerifiedToken, secret: str, to
     return await exec_mcp_call(dbh, verified, run, tool=tool, command="messages.send")
 
 
-PLAYER_TOOL_COMMANDS: dict[str, str] = {
-    "player_lessons": "bookings.mine",
-    "player_open_slots": "availability.open",
-    "player_book_slot": "bookings.bookTime",
-    "player_book_session": "bookings.create",
-    "player_coach_threads": "messages.threads",
-    "player_message_start": "messages.start",
-    "player_message_draft": "",
-    "player_message_send": "messages.send",
-    "player_balance": "payments.toPay",
-    "player_cancel_booking": "bookings.cancel",
-}
-
-
 async def _player_lessons(verified: VerifiedToken, tool_input: dict[str, Any], ctx: dict[str, Any]) -> Any:
     actor = await gate_mcp_tool(
         ctx["db"], verified, {"tool": "player_lessons", "command": "bookings.mine", "scope": "read", "roles": ["player"], "input": tool_input}

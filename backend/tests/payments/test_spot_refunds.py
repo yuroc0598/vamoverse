@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.core import db
-from app.domains.payments.service.core import drop_scheduled_charge, move_scheduled_charge
+from app.domains.payments.service.core import move_scheduled_charge
 from app.domains.payments.service.orders import fee_shares, money_back_for_spots, quote_spot_refund
 from app.shared.fees import processing_fee_cents
 from tests import world
@@ -161,22 +161,6 @@ async def test_move_updates_charge_at_and_repeats(database: db.Db) -> None:
     [row] = await database.query("SELECT charge_at AS at FROM payments WHERE booking_id = $1", [bid])
     assert row["at"] == when
     assert await move_scheduled_charge(database, booking_id=bid, new_charge_at=when) == 1
-
-
-async def test_drop_cancels_once_then_nothing(database: db.Db) -> None:
-    bid = await _scheduled_booking(database)
-    assert await drop_scheduled_charge(database, booking_id=bid) == 1
-    [row] = await database.query("SELECT status FROM payments WHERE booking_id = $1", [bid])
-    assert row["status"] == "canceled"
-    assert await drop_scheduled_charge(database, booking_id=bid) == 0
-
-
-async def test_two_drops_at_once_cancel_once(database: db.Db) -> None:
-    bid = await _scheduled_booking(database)
-    answers = await asyncio.gather(*[drop_scheduled_charge(database, booking_id=bid) for _ in range(2)])
-    assert sorted(answers) == [0, 1]
-    [row] = await database.query("SELECT status FROM payments WHERE booking_id = $1", [bid])
-    assert row["status"] == "canceled"
 
 
 async def test_two_moves_at_once_keep_one_time(database: db.Db) -> None:

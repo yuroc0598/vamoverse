@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import QRCode from 'qrcode'
 import { formatMoney } from '../../src/lib/format'
-import { check, freeSession, one, type Db } from './flows'
+import { check, freeSession, one, type Db } from './db'
 import type { Simulator } from './simulator'
 import { NATIVE_APP_ID } from './xcode'
+import { getCoachSchedule, getEvent } from '../../src/api/sdk.gen'
+import { apiCall, apiClient, laDay, laParts } from './v1'
 
 interface Shared {
   bookedSession?: string
@@ -74,10 +76,8 @@ const freshPhone = (offset: number) => `+1415555${String(3000 + ((Date.now() + o
 
 const shownPrivateSession = async (db: Db, slug: string) => {
   const port = Number(process.env.E2E_NATIVE_PORT || 3101)
-  const response = await fetch(`http://localhost:${port}/api/commands/schedule.public`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug }),
-  })
-  const shown = ((await response.json()) as { data: { sessions: { id: string; kind: string; startsAt: string }[] } }).data.sessions
+  const api = apiClient(`http://127.0.0.1:${port}`)
+  const shown = (((await apiCall(api, null, getCoachSchedule, { path: { slug } })).body as { sessions: { id: string; kind: string; startsAt: string }[] }).sessions)
     .filter((s) => s.kind === 'private' && new Date(s.startsAt).getTime() > Date.now() + 2 * 86_400_000).map((s) => s.id)
   return one<{ id: string }>(db, `
     SELECT s.id FROM sessions s WHERE s.id = ANY($1) AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id)
@@ -85,20 +85,28 @@ const shownPrivateSession = async (db: Db, slug: string) => {
 }
 const asParent = async (email: string) => {
   const port = Number(process.env.E2E_NATIVE_PORT || 3101)
-  const base = `http://localhost:${port}`
+  const base = `http://127.0.0.1:${port}`
+  const api = apiClient(base)
   const headers = { 'content-type': 'application/json', ...(process.env.VAMO_DEV_KEY ? { 'x-vamo-dev-key': process.env.VAMO_DEV_KEY } : {}) }
   const signedIn = await (await fetch(`${base}/api/auth/dev`, { method: 'POST', headers, body: JSON.stringify({ email }) })).json() as { token?: string; data?: { token: string } }
-  const token = signedIn.token ?? signedIn.data?.token
-  return async <T>(command: string, input: object) => {
-    const response = await fetch(`${base}/api/commands/${command}`, { method: 'POST', headers: { ...headers, authorization: `Bearer ${token}` }, body: JSON.stringify(input) })
-    return ((await response.json()) as { data: T }).data
+  const token = signedIn.token ?? signedIn.data?.token ?? null
+  return {
+    viewEvent: async (eventId: string) => {
+      const { status, body } = await apiCall(api, token, getEvent, { path: { eventId } })
+      if (status < 200 || status >= 300 || body == null) return null
+      return body as {
+        options: { id: string; label: string }[]
+        family: { attend: string | null; guardianUserId: string | null; displayName: string; options: { optionId: string; eligible: boolean; waitlist?: boolean; reason?: string | null }[] }[]
+      }
+    },
   }
 }
 
 const offeredKid = async (eventId: string, optionLabel: string) => {
   for (const email of ['dave@demo.vamoverse.app', 'ken@demo.vamoverse.app', 'sarah@demo.vamoverse.app']) {
     const call = await asParent(email)
-    const page = await call<{ options: { id: string; label: string }[]; family: { attend: string | null; guardianUserId: string | null; displayName: string; options: { optionId: string; eligible: boolean; waitlist?: boolean }[] }[] }>('events.view', { eventId })
+    const page = await call.viewEvent(eventId)
+    if (!page) continue
     const option = page.options.find((o) => o.label === optionLabel)
     const kid = page.family.find((m) => m.guardianUserId && (m.attend === null || m.attend === 'pick') && m.options.some((o) => o.optionId === option?.id && (o.eligible || o.waitlist)))
     if (kid) return { email, name: kid.displayName }
@@ -106,7 +114,7 @@ const offeredKid = async (eventId: string, optionLabel: string) => {
   const seen: string[] = []
   for (const email of ['dave@demo.vamoverse.app', 'ken@demo.vamoverse.app', 'sarah@demo.vamoverse.app']) {
     const call = await asParent(email)
-    const page = await call<{ options: { id: string; label: string }[]; family: { attend: string | null; guardianUserId: string | null; displayName: string; options: { optionId: string; eligible: boolean; waitlist?: boolean; reason?: string | null }[] }[] } | null>('events.view', { eventId })
+    const page = await call.viewEvent(eventId).catch(() => null)
     seen.push(`${email}: ${page ? page.family.map((m) => `${m.displayName}[${m.attend}|${m.guardianUserId ? 'kid' : 'adult'}|${m.options.map((o) => `${page.options.find((x) => x.id === o.optionId)?.label}:${o.eligible}/${o.waitlist}/${o.reason}`).join(',')}]`).join(' ') : 'no page'}`)
   }
   throw new Error(`No seeded child is offered ${optionLabel} on this camp. ${seen.join(' || ')}`)
@@ -308,7 +316,8 @@ export const nativeJourneys: NativeStep[] = [
     test: 'Journeys/test12_CoachExportsMonth',
     prepare: async (db) => {
       const alex = await one<{ timezone: string }>(db, `SELECT pr.timezone FROM providers pr JOIN users u ON u.id = pr.user_id WHERE u.email = 'alex@demo.vamoverse.app'`)
-      const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: alex.timezone, year: 'numeric', month: '2-digit' }).format(new Date()).split('-').map(Number)
+      const nowParts = laParts(alex.timezone)
+      const [y, m] = [Number(nowParts.year), Number(nowParts.month)]
       const previous = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
       const refunds = await one<{ n: number }>(db, `
         SELECT count(*)::int AS n FROM payment_refunds r JOIN payments p ON p.id = r.payment_id
@@ -737,7 +746,7 @@ export const nativeJourneys: NativeStep[] = [
       const feed = await one<{ token: string }>(db, `
         SELECT f.token FROM calendar_feeds f JOIN users u ON u.id = f.user_id WHERE u.email = 'alex@demo.vamoverse.app'`)
       const port = Number(process.env.E2E_NATIVE_PORT || 3101)
-      const response = await fetch(`http://localhost:${port}/api/calendar/${feed.token}.ics`)
+      const response = await fetch(`http://127.0.0.1:${port}/api/calendar/${feed.token}.ics`)
       const ics = await response.text()
       check(response.ok && ics.includes('BEGIN:VCALENDAR'), `Calendar feed: HTTP ${response.status}`)
       check(ics.includes('3.5 Doubles Clinic'), 'The feed is missing the 3.5 Doubles Clinic')
@@ -1304,7 +1313,7 @@ export const nativeJourneys: NativeStep[] = [
     test: 'Journeys/test66_ShortTokenIsRefreshed',
     check: async () => {
       const port = Number(process.env.E2E_NATIVE_PORT || 3101)
-      const response = await fetch(`http://localhost:${port}/api/dev/refreshes`, {
+      const response = await fetch(`http://127.0.0.1:${port}/api/dev/refreshes`, {
         method: 'POST', headers: { 'content-type': 'application/json', ...(process.env.VAMO_DEV_KEY ? { 'x-vamo-dev-key': process.env.VAMO_DEV_KEY } : {}) },
         body: JSON.stringify({ email: 'ken@demo.vamoverse.app' }),
       })
@@ -1330,7 +1339,7 @@ export const nativeJourneys: NativeStep[] = [
     test: 'Journeys/test69_LessonDaysStayInTheCoachsZone',
     prepare: async (db, shared) => {
       const alex = await alexInfo(db)
-      const date = new Intl.DateTimeFormat('en-CA', { timeZone: alex.timezone }).format(new Date(Date.now() + 9 * 86_400_000))
+      const date = laDay(alex.timezone, 9)
       shared.awayRun = date
       return { VAMO_DATE: date, VAMO_TIME: '06:00' }
     },

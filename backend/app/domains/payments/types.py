@@ -1484,6 +1484,7 @@ class LessonPaySqlRow(TypedDict):
     method: str | None
     failedAt: Instant | None
     dueAt: Instant
+    owedSince: Instant
     startsAt: Instant
     timezone: str
     priceCents: int

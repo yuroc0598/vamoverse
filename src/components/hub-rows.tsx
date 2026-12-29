@@ -1,17 +1,5 @@
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
-import { cn } from '@/lib/utils'
-
-export const HUB_ROW = 'relative flex min-h-[53px] w-full items-center gap-3 bg-white px-4 py-2 text-left text-[15px] font-semibold hover:bg-[#f9f9fa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500'
-export const HUB_ICON = 'h-[18px] w-[18px] shrink-0 text-clay-500'
-
-export function HubBlock({ label, children, className }: { label?: string; children: React.ReactNode; className?: string }) {
-  return <ul aria-label={label} className={cn('border-y bg-white [&>li]:relative [&>li:not(:last-child)]:after:pointer-events-none [&>li:not(:last-child)]:after:absolute [&>li:not(:last-child)]:after:bottom-0 [&>li:not(:last-child)]:after:left-[50px] [&>li:not(:last-child)]:after:right-0 [&>li:not(:last-child)]:after:h-px [&>li:not(:last-child)]:after:bg-[#ededee]', className)}>{children}</ul>
-}
-
-export function HubItem({ children }: { children: React.ReactNode }) {
-  return <li>{children}</li>
-}
 
 
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { MoveCard, MovePreview } from '@/lib/moves-api'
 import { mixedPriceSuffix } from '@/lib/format'
-import { MOVE_COACH_COPY, coachAskLabel, coachDeclineCancelLine, coachBookedHeading, coachBookedSeen, coachCancelButton, coachKeptLine, coachMovedNowLine, coachOutcomeLines, coachSentLine, keepLabel, moveNowChangedLine, moveNowPlayerLines, moveNowTitle, pendingHeading, pendingSingleText, previewChanges, refusalLine, sameChangeLine } from '@/lib/move-format'
+import { MOVE_COACH_COPY, coachAskLabel, coachDeclineCancelLine, coachBookedHeading, coachBookedSeen, coachKeptLine, coachMovedNowLine, coachOutcomeLines, coachSentLine, keepLabel, moveNowChangedLine, moveNowPlayerLines, moveNowTitle, pendingHeading, pendingSingleText, previewChanges, refusalLine, sameChangeLine } from '@/lib/move-format'
 
 const preview95 = {
   version: 'v_p1', kind: 'class', onlyInvited: false, reasonNeeded: true,
@@ -62,7 +62,6 @@ const coachAsk1v1 = {
 const sheet = readFileSync('src/components/move-sheet.tsx', 'utf8')
 const panel = readFileSync('src/components/move-coach-panel.tsx', 'utf8')
 const who = readFileSync('src/components/move-who-answered.tsx', 'utf8')
-const cancel = readFileSync('src/components/move-coach-cancel.tsx', 'utf8')
 
 describe('coach Move sheet (30, 95)', () => {
   it('sees what changed in the preview', () => {
@@ -209,12 +208,6 @@ describe('coach page after a move (271, 284)', () => {
     expect(coachOutcomeLines({ ...coachAsk1v1, dates: [{ ...coachAsk1v1.dates[0], kind: 'hitting' }] } as MoveCard)).toEqual(['Ken declined. The session is cancelled.'])
     expect(coachOutcomeLines({ ...coachAsk1v1, state: 'applied', appliedBy: 'answers', endReason: null, players: [{ playerId: 'ply_ken', name: 'Ken Ito', family: null, answer: 'yes', allowed: [] }] } as MoveCard)).toEqual(['Ken accepted. Now Sun, Dec 6 · 10–11 AM.'])
     expect(coachKeptLine(pending268)).toBe('You kept Tue, Dec 1 · 4–5:30 PM.')
-  })
-  it('cancels with a reason through the coach cancel call', () => {
-    expect(coachCancelButton('Tue, Dec 8', 'group')).toBe('Cancel Tue, Dec 8 session')
-    expect(cancel).toContain('cancelCoachSession')
-    expect(cancel).toContain('reasonKey')
-    expect(cancel).toContain('newId()')
   })
 })
 

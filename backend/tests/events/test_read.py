@@ -5,14 +5,12 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from app.api.errors import wrong_input
 from app.core import db
 from app.core.errors import AppError
-from app.core.issues import issues_of
 from app.core.paging import PageRequest
 from app.domains.accounts.types import Actor
-from app.domains.events.inputs.event import DayPlanInput, EventInput
-from app.domains.events.inputs.hosting import HostInvite
-from app.domains.events.schemas import NewEvent
+from app.domains.events.schemas import DayPlan, HostInvite, NewEvent
 from app.domains.events.service import bracket
 from app.domains.events.service import cohosts as cohosts_svc
 from app.domains.events.service import day_plan as day_plan_svc
@@ -73,13 +71,13 @@ async def _register(actor: Actor, event_id: str, option_id: str) -> dict[str, An
     )
 
 
-def test_day_plan_skills_reject_unknown_values() -> None:
-    with pytest.raises(ValidationError):
-        DayPlanInput.model_validate({"date": "2027-01-02", "skills": ["return", "SERVE", "return"]})
+def test_day_plan_skills_drop_unknown_values() -> None:
+    plan = DayPlan.model_validate({"date": "2027-01-02", "skills": ["return", "SERVE", "return"]})
+    assert plan.skills == ["return"]
 
 
 def test_day_plan_skills_sort_and_dedupe() -> None:
-    plan = DayPlanInput.model_validate({"date": "2027-01-02", "skills": ["return", "serve", "return"]})
+    plan = DayPlan.model_validate({"date": "2027-01-02", "skills": ["return", "serve", "return"]})
     assert plan.skills == ["serve", "return"]
 
 
@@ -87,15 +85,17 @@ def test_event_input_refuses_null_options_pricing_and_day_plan() -> None:
     base = _camp_data()
     for key in ("options", "pricing", "dayPlan"):
         with pytest.raises(ValidationError):
-            EventInput.model_validate({**base, key: None})
+            NewEvent.model_validate({**base, key: None})
 
 
 def test_host_invite_with_bad_email_reports_only_the_field() -> None:
     try:
-        HostInvite.model_validate({"eventId": "evt_x", "email": "null"})
+        HostInvite.model_validate({"email": "null"})
         raise AssertionError("should refuse")
     except ValidationError as error:
-        assert [issue.path for issue in issues_of(error, {"eventId": "evt_x", "email": "null"})] == [("email",)]
+        body = wrong_input(error).body()["error"]
+        assert body["details"]["field"] == "email"
+        assert [field["path"] for field in body["details"]["fields"]] == ["email"]
 
 
 def test_bracket_labels() -> None:

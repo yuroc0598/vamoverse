@@ -1,13 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { Actor } from '@/server/modules/users/accounts'
-import { ensureActor, loadActor } from '@/server/modules/users/accounts'
-import { newId } from '@/server/ids'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, verifyMobile } from '../helpers/factories'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
+import { loadActor, makeProvider, makeSeries, makeUser, verifyMobile, type Actor } from '../helpers/factories'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -28,13 +24,13 @@ const { default: LevelPage } = await import('@/app/level/page')
 beforeEach(resetDb)
 
 async function unleveled(name = 'Nico'): Promise<Actor> {
-  const a = await verifyMobile(await ensureActor(db, { id: newId('usr'), email: `${name.toLowerCase()}@example.com`, name }), '+14155550177')
+  const a = await verifyMobile(await makeUser(name, { onboard: false }), '+14155550177')
   await db.query(`UPDATE users SET onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [a.userId])
-  return (await loadActor(db, a.userId))!
+  return loadActor(a.userId)
 }
 
 async function html(actor: Actor, next: string, add?: string): Promise<string> {
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, actor.userId, 'web')).token}` })
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await webSession(actor.userId)).cookie}` })
   return renderToStaticMarkup(await LevelPage({ searchParams: Promise.resolve({ next, add }) }))
 }
 
@@ -56,7 +52,7 @@ it('keeps the generic reason anywhere else, and sends a leveled player on', asyn
   const out = await html(await unleveled(), '/calendar')
   expect(out).toContain('Coaches use your rating')
   const maya = await makeUser('Maya Chen')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, maya.userId, 'web')).token}` })
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await webSession(maya.userId)).cookie}` })
   await expect(LevelPage({ searchParams: Promise.resolve({ next: '/calendar' }) })).rejects.toMatchObject({ target: '/calendar' })
 })
 

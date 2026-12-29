@@ -55,9 +55,6 @@ def occurrence_date(
     return format_date_time(fallback, zone, {"hour": None, "minute": None})
 
 
-MAX_ORDER_PLAYERS = 6
-
-
 def fee_shares(prices: list[int]) -> list[int]:
     total = sum(prices)
     fee = processing_fee_cents(total)

@@ -49,6 +49,23 @@ const groupBase = {
   recurrence: 'Thu 4 PM',
 } as unknown as FindCard
 
+describe('a spot that is held for somebody', () => {
+  const full = { ...groupBase, availability: 'waitlist', spotsText: 'Full · waitlist' } as FindCard
+  const spot = (playerId: string, name: string, bookingId = playerId) => ({ playerId, name, bookingId, registrationId: null, heldUntil: new Date('2026-12-03T09:00:00-08:00') })
+
+  it('says for whom a spot opened, not Full, and before an invite, a booking or a place in line', () => {
+    expect(sessionRow(full).status).toBe('Full')
+    expect(sessionRow({ ...full, offeredPlayers: [spot('ply_dave', 'Dave Kim')] }, ['ply_noah']).status).toBe('A spot opened for you')
+    const more = { booked: true, enrolled: [{ playerId: 'ply_leo', name: 'Leo Kim' }], waitlistPosition: 2, offeredPlayers: [spot('ply_noah', 'Noah Kim')] }
+    expect(sessionRow({ ...full, ...more }, ['ply_noah', 'ply_leo']).status).toBe('A spot opened for Noah')
+  })
+
+  it('names every child, each of them only the first time', () => {
+    const offeredPlayers = [spot('ply_noah', 'Noah Kim', 'bkg_1'), spot('ply_leo', 'Leo Kim', 'bkg_2'), spot('ply_noah', 'Noah Kim', 'bkg_3')]
+    expect(sessionRow({ ...full, offeredPlayers }, ['ply_noah', 'ply_leo']).status).toBe('A spot opened for Noah and Leo')
+  })
+})
+
 describe('booked and full states on the right of the row', () => {
   it('a booked slot reads You’re booked at row level and leaves the list', () => {
     expect(sessionRow({ ...slotBase, booked: true }).status).toBe('You’re booked')

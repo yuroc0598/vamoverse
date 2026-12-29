@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 
@@ -31,7 +30,7 @@ const { LegalReturn } = await import('@/components/legal-return')
 beforeEach(resetDb)
 
 async function signedIn(userId: string) {
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, userId, 'web')).token}` })
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await webSession(userId)).cookie}` })
 }
 const signedOut = () => { request.headers = new Headers({ host: 'localhost:3000' }) }
 async function expand(node: ReactNode): Promise<ReactNode> {

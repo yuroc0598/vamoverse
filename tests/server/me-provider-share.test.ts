@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
 import { copyShareLink, SHARE_PAGE_COPY } from '@/lib/client/share-link'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { addJunior } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -31,8 +32,8 @@ const { ShareCard } = await import('@/app/(app)/me/share/share-card')
 beforeEach(resetDb)
 
 async function page(userId: string): Promise<ReactElement> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return (await MePage()) as ReactElement
 }
 
@@ -44,7 +45,7 @@ describe('Me: Edit profile and Share buttons', () => {
     const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
     const maya = await makeUser('Maya Chen')
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
     for (const user of [coach, hitter, maya, dave]) {
       const m = await html(user.userId)
       expect(m, user.userId).toContain('data-log="me.editProfile"')
@@ -67,8 +68,8 @@ describe('Me: Edit profile and Share buttons', () => {
     const coach = await makeProvider('Alex Rivera')
     const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
     for (const user of [coach, hitter]) {
-      const s = await createSession(db, user.userId, 'web')
-      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const s = await webSession(user.userId)
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
       const body = renderToStaticMarkup((await SharePage()) as ReactElement)
       expect(body, user.userId).toContain('data-log="share.qr"')
       expect(body, user.userId).toContain('role="img"')
@@ -86,8 +87,8 @@ describe('Me: Edit profile and Share buttons', () => {
     const maya = await makeUser('Maya Chen')
     const dave = await makeUser('Dave Kim')
     for (const [user, name] of [[maya, 'Maya Chen'], [dave, 'Dave Kim']] as const) {
-      const s = await createSession(db, user.userId, 'web')
-      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const s = await webSession(user.userId)
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
       const html = renderToStaticMarkup((await SharePage()) as ReactElement)
       expect(html).toContain(name)
       expect(html).toContain('<svg')
@@ -98,8 +99,8 @@ describe('Me: Edit profile and Share buttons', () => {
   it('lists texts that have not joined yet with Resend and Remove', async () => {
     const coach = await makeProvider('Alex Rivera')
     await db.query(`INSERT INTO share_texts (id, user_id, phone, texted, sent_at) VALUES ('stx_test0000000001', $1, '+14155550199', 1, now())`, [coach.userId])
-    const s = await createSession(db, coach.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(coach.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const body = renderToStaticMarkup((await SharePage()) as ReactElement)
     expect(body).toContain('Not joined yet')
     expect(body).not.toContain('Not joined yet ·')
@@ -137,8 +138,8 @@ describe('Me: Edit profile and Share buttons', () => {
   it('lists an imported contact with name and Send on the page', async () => {
     const coach = await makeProvider('Alex Rivera')
     await db.query(`INSERT INTO client_invites (id, provider_id, name, phone, status) VALUES ('ci_test000000001', $1, 'Lena Park', '+15105550101', 'pending')`, [coach.providerId])
-    const s = await createSession(db, coach.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(coach.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const body = renderToStaticMarkup((await SharePage()) as ReactElement)
     expect(body).toContain('Lena Park')
     expect(body).toContain('Not sent yet')
@@ -148,8 +149,8 @@ describe('Me: Edit profile and Share buttons', () => {
   it('lists an imported contact with only an email and no Send', async () => {
     const coach = await makeProvider('Alex Rivera')
     await db.query(`INSERT INTO client_invites (id, provider_id, name, email, phone, status) VALUES ('ci_test000000002', $1, 'Tom Lee', 'tom@example.com', NULL, 'pending')`, [coach.providerId])
-    const s = await createSession(db, coach.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(coach.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const body = renderToStaticMarkup((await SharePage()) as ReactElement)
     expect(body).toContain('Tom Lee')
     expect(body).toContain('tom@example.com')

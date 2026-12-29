@@ -29,14 +29,15 @@ def _lesson_card_fee_sql() -> str:
     )
 
 
+def camp_first_sql(reg: str = "r", option: str = "o") -> str:
+    return f"(SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY({reg_days_sql(reg, option)}) AND d.status = 'scheduled')"
+
+
 def camp_due_sql(reg: str = "r", option: str = "o", event: str = "e") -> str:
-    return (
-        f"(SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY({reg_days_sql(reg, option)}) AND d.status = 'scheduled')"
-        f" - make_interval(days => {event}.refund_full_days_before)"
-    )
+    return f"{camp_first_sql(reg, option)} - make_interval(days => {event}.refund_full_days_before)"
 
 
-TO_PAY_LESSONS_SQL = f"""SELECT b.id, b.order_id AS "orderId", {pay_deadline_sql("make_interval(hours => COALESCE(b.cancel_window_hours, pr.cancel_window_hours))")} AS "dueAt", b.charge_failed_at AS "failedAt", b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", COALESCE(b.cancel_window_hours, pr.cancel_window_hours) AS "windowHours", b.card_timing AS "cardTiming", o.timezone, {unclaimed_sql("b", f"{OWED_AMOUNT_SQL} + {_lesson_card_fee_sql()}", PLAYER_OWES_SQL)} AS "amountCents", b.price_cents AS "priceCents", b.fee_share_cents AS "feeShareCents", COALESCE(b.balance_due_cents, b.price_cents) AS "owedCents", b.status IN ('confirmed','attended') AS "bookingPurpose", CASE WHEN b.sent_at IS NOT NULL THEN b.sent_cents END AS "claimCents", b.sent_method AS "sentMethod", (b.sent_at IS NULL AND b.not_received_at IS NOT NULL) AS "notArrived", o.pay_methods AS "acceptedMethods",
+TO_PAY_LESSONS_SQL = f"""SELECT b.id, b.order_id AS "orderId", {pay_deadline_sql("make_interval(hours => COALESCE(b.cancel_window_hours, pr.cancel_window_hours))")} AS "dueAt", COALESCE(b.owed_since, b.created_at) AS "owedSince", b.charge_failed_at AS "failedAt", b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", COALESCE(b.cancel_window_hours, pr.cancel_window_hours) AS "windowHours", b.card_timing AS "cardTiming", o.timezone, {unclaimed_sql("b", f"{OWED_AMOUNT_SQL} + {_lesson_card_fee_sql()}", PLAYER_OWES_SQL)} AS "amountCents", b.price_cents AS "priceCents", b.fee_share_cents AS "feeShareCents", COALESCE(b.balance_due_cents, b.price_cents) AS "owedCents", b.status IN ('confirmed','attended') AS "bookingPurpose", CASE WHEN b.sent_at IS NOT NULL THEN b.sent_cents END AS "claimCents", b.sent_method AS "sentMethod", (b.sent_at IS NULL AND b.not_received_at IS NOT NULL) AS "notArrived", o.pay_methods AS "acceptedMethods",
        b.pay_method AS method, b.payment_status AS status, b.status AS state, u.display_name AS coach, u.id AS "coachUserId", (p.user_id = $1 OR b.player_id IS NULL) AS self, b.player_id AS "playerId", (p.guardian_user_id = $1) AS managed,
        (SELECT min(p.charge_at) FROM payments p WHERE p.booking_id = b.id AND p.mode = 'off_session' AND p.status = 'pending') AS "plannedAt",
        (EXISTS (SELECT 1 FROM payment_methods pm WHERE pm.user_id = b.booked_by_user_id AND pm.is_default)) AS "cardSaved"
@@ -46,7 +47,7 @@ TO_PAY_LESSONS_SQL = f"""SELECT b.id, b.order_id AS "orderId", {pay_deadline_sql
 
 
 TO_PAY_CAMPS_SQL = f"""SELECT r.id, r.order_id AS "orderId", r.player_name AS "playerName", e.title, o.label, e.kind, e.timezone,
-       (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY({reg_days_sql("r", "o")}) AND d.status = 'scheduled') AS "firstAt",
+       {camp_first_sql()} AS "firstAt",
        {camp_due_sql()} AS "dueAt",
        ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY({reg_days_sql("r", "o")}) AND d.status = 'scheduled' ORDER BY d.date) AS dates,
        {unclaimed_sql("r", f"{CAMP_OWED_SQL} + {_camp_card_fee_sql()}")} AS "amountCents", CASE WHEN r.sent_at IS NOT NULL THEN r.sent_cents END AS "claimCents", r.sent_method AS "sentMethod", (r.sent_at IS NULL AND r.not_received_at IS NOT NULL) AS "notArrived", e.pay_methods AS "acceptedMethods", r.pay_method AS method, r.payment_status AS status, u.display_name AS coach, u.id AS "coachUserId", (p.user_id = $1 OR r.player_id IS NULL) AS self, r.player_id AS "playerId", (p.guardian_user_id = $1) AS managed

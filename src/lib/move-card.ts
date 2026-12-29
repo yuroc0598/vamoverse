@@ -135,12 +135,6 @@ export function moveToldPlayers(card: MoveCard): MovePlayer[] {
   return card.players.filter((p) => p.answer === 'told' || p.answer === 'pending')
 }
 
-export function moveSingleAnswer(card: MoveCard): MovePlayer | null {
-  if (!card.allowed.includes('answer')) return null
-  const pending = movePendingPlayers(card).filter((p) => p.allowed.includes('answer'))
-  return pending.length === 1 ? pending[0]! : null
-}
-
 export function moveAnswersBody(card: MoveCard, picks: MovePick[]): { version: string; answers: { playerId: string; choice: 'yes' | 'no' }[] } {
   return { version: card.version, answers: picks.map((p) => ({ playerId: p.playerId, choice: p.choice })) }
 }
@@ -151,20 +145,6 @@ export function moveCoachAnswerBody(card: MoveCard, choice: 'yes' | 'no'): { ver
 
 export function moveOkBody(card: MoveCard, playerIds: string[]): { version: string; playerIds: string[] } {
   return { version: card.version, playerIds: [...playerIds] }
-}
-
-export function moveCantMakeItBody(card: MoveCard, playerIds: string[], extras?: { reasonKey?: string; note?: string }): {
-  version: string
-  playerIds: string[]
-  reasonKey?: string
-  note?: string
-} {
-  return { version: card.version, playerIds: [...playerIds], ...(extras?.reasonKey ? { reasonKey: extras.reasonKey } : {}), ...(extras?.note ? { note: extras.note } : {}) }
-}
-
-export function moveRefundCents(card: MoveCard, playerIds: readonly string[]): number {
-  const wanted = new Set(playerIds)
-  return card.dates.flatMap((d) => d.bookings).filter((b) => wanted.has(b.playerId)).reduce((sum, b) => sum + b.back.totalCents, 0)
 }
 
 export function moveFirstName(name: string): string {
@@ -315,14 +295,6 @@ export function declineToastText(kind: MoveKind, askerFirst: string, oldHeadline
   if (moved) return declinedNames.length ? `Declined. The class moved without ${declinedNames.join(' and ')}.` : 'Declined.'
   if (!ended) return `Declined. ${askerFirst} is told.`
   return oldHeadline ? `Declined. The class stays at ${oldHeadline}.` : 'Declined.'
-}
-
-export function moveAnswerPath(card: MoveCard): string {
-  return `/moves/${card.changeId}/answers`
-}
-
-export function moveDeclinePath(card: MoveCard, playerId: string): string {
-  return `/moves/${card.changeId}/answers?choice=no&player=${encodeURIComponent(playerId)}`
 }
 
 export function moveCantMakeItPath(card: MoveCard, playerIds: readonly string[]): string {

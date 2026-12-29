@@ -1,22 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { addJunior, getMePage } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers(), pathname: '/settings/business', failMe: false }))
-vi.mock('@/server/commands/run', async (original) => {
-  const real = await original<typeof import('@/server/commands/run')>()
+vi.mock('@/web/ask', async (original) => {
+  const mod = await original<typeof import('@/web/ask')>()
+  const { getMePage } = await import('@/api/sdk.gen')
   return {
-    ...real,
-    runAs: (actor: Parameters<typeof real.runAs>[0]) => {
-      const run = real.runAs(actor)
-      return ((name: string, input: unknown) => (request.failMe && name === 'me.get' ? Promise.reject(new Error('offline')) : (run as (n: string, i: unknown) => unknown)(name, input))) as typeof run
-    },
+    ...mod,
+    ask: ((operation: unknown, wish?: unknown) => {
+      if (operation !== getMePage || !request.failMe) return (mod.ask as (op: unknown, w?: unknown) => Promise<unknown>)(operation, wish)
+      return Promise.reject(new Error('offline'))
+    }) as typeof mod.ask,
   }
 })
 vi.mock('next/headers', () => ({
@@ -44,15 +45,15 @@ beforeEach(async () => { request.failMe = false; await resetDb() })
 
 type Params = { welcome?: string | string[]; next?: string | string[]; from?: string | string[] }
 async function signIn(userId: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 const page = async (userId: string, params: Params) => { await signIn(userId); request.pathname = '/settings/business'; return (await BusinessPage({ searchParams: Promise.resolve(params) as never })) as ReactElement }
 const business = async (userId: string, params: Params) => renderToStaticMarkup(await page(userId, params))
 const composed = async (userId: string, params: Params) => renderToStaticMarkup(SettingsLayout({ children: await page(userId, params) }) as ReactElement)
 const backs = (html: string) => [...html.matchAll(/<a [^>]*>(?:(?!<\/a>).)*lucide-chevron-left(?:(?!<\/a>).)*<\/a>/gs)].map((m) => m[0])
 const toMe = renderToStaticMarkup(BackToMe() as ReactElement)
-const junior = (dave: Awaited<ReturnType<typeof makeUser>>) => as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } })
+const junior = (dave: Awaited<ReturnType<typeof makeUser>>) => as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } })
 
 const MARKED: Params = { welcome: '1', from: 'my-page' }
 
@@ -211,8 +212,8 @@ describe('Settings, onboarding and provider origins keep the Me Back and flow', 
 
   it('keeps the legacy Me row pointing at the unchanged setup path', async () => {
     const maya = await makeUser('Maya Chen')
-    const me = await as(maya)('me.get', {})
-    const start = me.groups.find((g) => g.key === 'coaching')?.rows.find((r) => r.key === 'start')
+    const me = await as(maya)(getMePage)
+    const start = me.groups.find((g: { key: string; rows?: { key: string }[] }) => g.key === 'coaching')?.rows.find((r: { key: string }) => r.key === 'start')
     expect(start?.path).toBe('/settings/business?welcome=1')
     await signIn(maya.userId)
     const meHtml = renderToStaticMarkup((await MePage()) as ReactElement)

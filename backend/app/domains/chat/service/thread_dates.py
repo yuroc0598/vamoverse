@@ -61,16 +61,6 @@ async def _require_class_member(db: Db, actor: Actor, convo: Convo) -> Convo:
     raise fail.not_found("Conversation")
 
 
-async def thread_dates(db: Db, actor: Actor, conversation_id: str, now: datetime | None = None, *, archived: bool = False) -> list[ThreadDate]:
-    if await is_offering_chat(db, conversation_id):
-        loaded = await load_convo(db, conversation_id)
-        assert loaded is not None
-        convo = await _require_class_member(db, actor, loaded)
-    else:
-        convo = await require_member(db, actor, conversation_id)
-    return await dates_for_thread(db, actor["userId"], convo, now if now is not None else clock.business_now(), archived)
-
-
 async def thread_dates_page(db: Db, actor: Actor, conversation_id: str, now: datetime | None = None, *, archived: bool = False) -> DatesList:
     if await is_offering_chat(db, conversation_id):
         loaded = await load_convo(db, conversation_id)

@@ -2,16 +2,16 @@ import { readFileSync } from 'fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement, type ReactElement } from 'react'
-import { createSession, sessionForToken } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { db } from '@/server/db'
-import { DEV_PHONE_CODE } from '@/server/modules/users/auth'
-import { loadActor } from '@/server/modules/users/accounts'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+const DEV_PHONE_CODE = '000000'
+import { loadActor } from '../helpers/factories'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
+import { getSignedIn, sendCode, setPassword, signIn, verifyCode } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
-import { runCommand } from '@/server/commands/run'
+import { postOperation } from '../helpers/web'
 
 const request = vi.hoisted(() => ({ headers: new Headers(), tasks: [] as (() => Promise<void> | void)[] }))
 vi.mock('next/headers', () => ({
@@ -37,6 +37,8 @@ const anon = as(null)
 const flush = async () => { for (const fn of request.tasks.splice(0)) await fn() }
 const read = (path: string) => readFileSync(path, 'utf8')
 const cookie = (token: string) => { request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${token}` }) }
+const live = async (token: string) =>
+  (await db.query(`SELECT 1 FROM auth_sessions WHERE access_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex') AND revoked_at IS NULL AND access_expires_at > now()`, [token])).length > 0
 const render = async (searchParams: Record<string, string> = {}) => renderToStaticMarkup((await LoginPage({ searchParams: Promise.resolve(searchParams) })) as ReactElement)
 const redirected = (searchParams: Record<string, string> = {}) => render(searchParams).then(() => null, (e: { target: string }) => e.target)
 
@@ -46,12 +48,12 @@ async function noPasswordAccount() {
   const [{ phone }] = await db.query<{ phone: string }>(`SELECT phone FROM users WHERE id = $1`, [user.userId])
   return { user, phone }
 }
-const ordinary = async (userId: string) => (await createSession(db, userId, 'web')).token
+const ordinary = async (userId: string) => (await webSession(userId)).cookie
 
 describe('the signed-in Choose a password continuation for a legacy no-password account', () => {
   it('an ordinary session with no password renders Choose a password, with the phone read-only and one new-password field, and not Sign in', async () => {
     const { user, phone } = await noPasswordAccount()
-    expect((await loadActor(db, user.userId))!.next).toBe('setPassword')
+    expect((await loadActor(user.userId)).next).toBe('setPassword')
     cookie(await ordinary(user.userId))
     const html = await render()
     expect(html).toMatch(/<h1[^>]*>Set a password<\/h1>/)
@@ -71,35 +73,36 @@ describe('the signed-in Choose a password continuation for a legacy no-password 
 
   it('optional code sign-in for an existing no-password account reaches that form, and Save password completes it without another text', async () => {
     const { user, phone } = await noPasswordAccount()
-    await anon('auth.sendIntentCode', { phone, intent: 'signIn' })
+    await anon(sendCode, { body: { phone, intent: 'signIn' } })
     await flush()
-    const verified = await anon('auth.verifyIntentCode', { phone, code: DEV_PHONE_CODE, intent: 'signIn' })
+    const verified = await anon(verifyCode, { body: { phone, code: DEV_PHONE_CODE, intent: 'signIn' } })
+    if (!('next' in verified) || !verified.session) throw new Error('expected a sign-in step')
     expect(verified.next).toBe('setPassword')
-    const other = await createSession(db, user.userId, 'app')
+    const other = await webSession(user.userId, 'app')
     const texts = vi.fn()
     cookie(verified.session!.token)
     expect(await render()).toMatch(/<h1[^>]*>Set a password<\/h1>/)
-    const boundary = chatBoundaryOf((await sessionForToken(db, verified.session!.token))!.id)
-    const actor = (await loadActor(db, user.userId))!
-    const saved = await runCommand('account.setPassword', { password: 'a-brand-new-pass-1', chatBoundary: boundary }, { actor, ip: '127.0.0.1', requestId: 'test', token: verified.session!.token, authKind: 'web', authSessionKey: (await sessionForToken(db, verified.session!.token))!.id } as never)
+    const session = await webSession(user.userId)
+    const boundary = session.boundary
+    const saved = await postOperation(verified.session!.token, setPassword, { body: { password: 'a-brand-new-pass-1' }, headers: { 'X-Page-Session': boundary } })
     expect(texts).not.toHaveBeenCalled()
     expect((saved as { next?: string }).next).toBeTruthy()
-    expect((await loadActor(db, user.userId))!.next).not.toBe('setPassword')
+    expect((await loadActor(user.userId)).next).not.toBe('setPassword')
     expect(await db.query(`SELECT 1 FROM auth_codes WHERE phone = $1`, [phone])).toHaveLength(0)
-    expect(await sessionForToken(db, other.token)).toBeNull()
-    expect(await sessionForToken(db, verified.session!.token)).toBeTruthy()
+    expect(await live(other.cookie)).toBe(false)
+    expect(await live(verified.session!.token)).toBe(true)
     cookie(verified.session!.token)
     expect(await redirected({ next: '/calendar' })).toBe('/calendar')
-    expect((await anon('auth.signIn', { phone, password: 'a-brand-new-pass-1' })).next).toBe('done')
+    expect((await anon(signIn, { body: { phone, password: 'a-brand-new-pass-1' } })).next).toBe('done')
   })
 
   it('the real account read the screen re-checks with returns the user id and next step, so another account’s read can be told apart', async () => {
     const { user } = await noPasswordAccount()
     const other = await makeUser('Sam Other')
-    const mine = (await loadActor(db, user.userId))!
-    const theirs = (await loadActor(db, other.userId))!
-    const readMine = await as(mine)('account.me', {})
-    const readTheirs = await as(theirs)('account.me', {})
+    const mine = await loadActor(user.userId)
+    const theirs = await loadActor(other.userId)
+    const readMine = await as(mine)(getSignedIn)
+    const readTheirs = await as(theirs)(getSignedIn)
     expect(readMine).toMatchObject({ userId: user.userId, next: 'setPassword' })
     expect(readTheirs).toMatchObject({ userId: other.userId })
     expect(readTheirs!.userId).not.toBe(user.userId)
@@ -108,10 +111,11 @@ describe('the signed-in Choose a password continuation for a legacy no-password 
   it('a restricted reset session never gets the form and never reaches account.setPassword; it sees plain Sign in', async () => {
     const holder = await makeUser('Pat Resetter')
     const [{ phone }] = await db.query<{ phone: string }>(`SELECT phone FROM users WHERE id = $1`, [holder.userId])
-    await as(holder)('account.setPassword', { password: 'a-long-pass-phrase-9' })
-    await anon('auth.sendIntentCode', { phone, intent: 'resetPassword' })
+    await as(holder)(setPassword, { body: { password: 'a-long-pass-phrase-9' } })
+    await anon(sendCode, { body: { phone, intent: 'resetPassword' } })
     await flush()
-    const reset = await anon('auth.verifyIntentCode', { phone, code: DEV_PHONE_CODE, intent: 'resetPassword' })
+    const reset = await anon(verifyCode, { body: { phone, code: DEV_PHONE_CODE, intent: 'resetPassword' } })
+    if (!('next' in reset) || !reset.session) throw new Error('expected a sign-in step')
     expect(reset.next).toBe('setPassword')
     cookie(reset.session!.token)
     const html = await render({ step: 'password' })
@@ -148,8 +152,8 @@ describe('the signed-in Choose a password continuation for a legacy no-password 
     await db.query(`UPDATE users SET onboarded_at = NULL WHERE id = $1`, [user.userId])
     cookie(await ordinary(user.userId))
     expect(await render()).toContain('Save password')
-    const actor = (await loadActor(db, user.userId))!
-    const saved = await as(actor)('account.setPassword', { password: 'a-brand-new-pass-1' })
+    const actor = await loadActor(user.userId)
+    const saved = await as(actor)(setPassword, { body: { password: 'a-brand-new-pass-1' } })
     expect(saved.next).toBe('setup')
     cookie(await ordinary(user.userId))
     expect(await redirected({ next: '/calendar' })).toBe('/onboarding?next=%2Fcalendar')

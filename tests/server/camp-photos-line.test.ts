@@ -1,13 +1,14 @@
+import { createEvent, publishEvent, getHostedEvent, addJunior, registerForEvent } from '@/api/sdk.gen'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { daysFromToday } from '@/lib/time'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { daysFromToday } from '../helpers/days'
 import { TIME_ZONE_COOKIE } from '@/lib/time-zone-cookie'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser, verifySafety } from '../helpers/factories'
-import type { ProviderActor } from '@/server/commands/define'
+import { type ProviderActor } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -33,8 +34,8 @@ beforeEach(resetDb)
 const y = new Date().getUTCFullYear()
 
 async function page(userId: string, id: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}; ${TIME_ZONE_COOKIE}=America/Los_Angeles` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}; ${TIME_ZONE_COOKIE}=America/Los_Angeles` })
   const tree = (await RegistrationPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never)) as ReactElement
   const out: string[] = []
   const walk = (node: unknown): void => {
@@ -48,13 +49,9 @@ async function page(userId: string, id: string) {
 
 async function freeCamp(coach: ProviderActor) {
   await verifySafety(coach)
-  const made = await as(coach)('events.create', {
-    title: 'Winter Junior Camp', audience: 'juniors', methods: [], capacity: 10, ageMin: 8, ageMax: 14,
-    schedule: { startDate: daysFromToday(20), endDate: daysFromToday(22), startTime: '09:00', endTime: '12:00' },
-    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 0 }],
-  } as never)
-  await as(coach)('events.publish', { eventId: made.event.id })
-  return { eventId: made.event.id, optionId: (await as(coach)('events.get', { eventId: made.event.id })).options[0].id }
+  const made = await as(coach)(createEvent, { body: { locationName: 'Rally Park', title: 'Winter Junior Camp', audience: 'juniors', methods: [], capacity: 10, ageMin: 8, ageMax: 14, schedule: { startDate: daysFromToday(20), endDate: daysFromToday(22), startTime: '09:00', endTime: '12:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 0 }] } })
+  await as(coach)(publishEvent, { path: { eventId: made.event.id } })
+  return { eventId: made.event.id, optionId: (await as(coach)(getHostedEvent, { path: { eventId: made.event.id } })).options[0].id }
 }
 
 describe('the sign-up page names whose photo answer it shows', () => {
@@ -62,9 +59,9 @@ describe('the sign-up page names whose photo answer it shows', () => {
     const coach = await makeProvider('Alex Rivera')
     const { eventId, optionId } = await freeCamp(coach)
     const dave = await makeUser('Dave Kim')
-    const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 12}-05-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-    const signed = await as(dave)('events.register', { eventId, photoConsent: true, entries: [{ playerId: noah, optionId }, { playerId: leo, optionId }] })
+    const noah = (await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } }))!.id
+    const leo = (await as(dave)(addJunior, { body: { displayName: 'Leo Kim', birthDate: `${y - 12}-05-01`, guardianConsent: true, level: { tier: 'green_ball' } } }))!.id
+    const signed = await as(dave)(registerForEvent, { path: { eventId }, body: { photoConsent: true, entries: [{ playerId: noah, optionId }, { playerId: leo, optionId }] } })
     expect(signed.order).toMatchObject({ playersText: 'Noah and Leo' })
     await db.query(`UPDATE event_registrations SET photo_consent = false WHERE id = $1`, [signed.registrations.find((r: { playerName: string }) => r.playerName === 'Leo Kim')!.id])
     const [noahReg, leoReg] = signed.registrations as { id: string; playerName: string }[]
@@ -77,8 +74,8 @@ describe('the sign-up page names whose photo answer it shows', () => {
     const coach = await makeProvider('Alex Rivera')
     const { eventId, optionId } = await freeCamp(coach)
     const dave = await makeUser('Dave Kim')
-    const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-    const signed = await as(dave)('events.register', { eventId, optionId, playerId: noah, photoConsent: true })
+    const noah = (await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } }))!.id
+    const signed = await as(dave)(registerForEvent, { path: { eventId }, body: { optionId, playerId: noah, photoConsent: true } })
     const text = await page(dave.userId, signed.registration.id)
     expect(text).toContain('Photos: allowed')
     expect(text).not.toContain('Photos for')

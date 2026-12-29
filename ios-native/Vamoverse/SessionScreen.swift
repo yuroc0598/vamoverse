@@ -238,7 +238,13 @@ struct SessionScreen: View {
         ForEach(rows) { m in
             NavigationLink(value: AppLink.booking(id: m.booking.id, token: nil)) {
                 HStack {
-                    Text(VamoFormat.date(m.session.startsAt, timeZone: m.session.timezone)).font(.subheadline.weight(.medium))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(VamoFormat.date(m.session.startsAt, timeZone: m.session.timezone)).font(.subheadline.weight(.medium))
+                        if m.booking.status == "offered", let until = m.booking.offerExpiresAt {
+                            Text(WaitPlaceLogic.openedLine(until: until, timeZone: m.session.timezone)).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                .accessibilityIdentifier("session.opened.\(m.booking.id)")
+                        }
+                    }
                     Spacer(minLength: 8)
                     Text(childName(m)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)

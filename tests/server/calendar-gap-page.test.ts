@@ -1,15 +1,21 @@
+import { setHours, listAvailability, setLessonGap } from '@/api/sdk.gen'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { daysFromToday, todayIn } from '@/lib/time'
+import { GapController, type GapCalls, type GapView } from '@/lib/calendar-gap'
+import { pageFetch, webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { todayIn } from '@/lib/time'
+import { daysFromToday } from '../helpers/days'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 
-const request = vi.hoisted(() => ({ headers: new Headers() }))
+const request = vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_API_BASE_URL = process.env.API_URL
+  return { headers: new Headers() }
+})
 vi.mock('next/headers', () => ({
   headers: async () => request.headers,
   cookies: async () => {
@@ -24,6 +30,7 @@ vi.mock('next/navigation', () => ({
   redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;replace;${to};307;`, target: to }) },
 }))
 
+const { gapCalls } = await import('@/lib/client/calendar-gap')
 const { default: CalendarGapPage } = await import('@/app/(app)/calendar/gap/page')
 const { GapChoice } = await import('@/app/(app)/calendar/gap/gap-choice')
 const { GapHeader } = await import('@/app/(app)/calendar/gap/gap-header')
@@ -45,31 +52,31 @@ function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
 }
 
 async function render(userId: string, params: Record<string, string | string[]>) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return (await CalendarGapPage({ searchParams: Promise.resolve(params) })) as ReactElement
 }
 
 async function coach() {
   const c = await makeProvider('Gap Coach')
   await db.query(`UPDATE providers SET private_minutes = 60, timezone = $2 WHERE id = $1`, [c.providerId, LA])
-  await as(c)('hours.set', { hours: [{ weekday: 1, startTime: '09:00', endTime: '12:00' }], gapMinutes: 0 })
+  await as(c)(setHours, { body: { hours: [{ weekday: 1, startTime: '09:00', endTime: '12:00' }], gapMinutes: 0 } })
   return c
 }
 
 describe('the Time between lessons page', () => {
-  it('opens for the signed-in provider with the gap and revision from one availability.days day in their own today', async () => {
+  it('opens for the signed-in provider with the gap and revision from one day of open times in their own today', async () => {
     const c = await coach()
     const today = todayIn(LA)
-    const read = await as(c)('availability.days', { from: today, to: today })
+    const read = await as(c)(listAvailability, { query: { from: today, to: today } })
     const tree = await render(c.userId, { view: 'week', date: daysFromToday(2) })
     const [choice] = findDeep(tree, GapChoice)
     expect(choice.props).toMatchObject({ initial: { gapMinutes: read.gapMinutes, revision: read.revision }, today })
     const key = (await db.query<{ id: string }>(`SELECT id FROM auth_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`, [c.userId]))[0].id
     expect(choice.props.chatBoundary).toBe(chatBoundaryOf(key))
     expect(choice.key).toBe(chatBoundaryOf(key))
-    await as(c)('availability.setGap', { gapMinutes: 15, revision: read.revision })
-    const after = await as(c)('availability.days', { from: today, to: today })
+    await as(c)(setLessonGap, { body: { gapMinutes: 15, revision: read.revision } })
+    const after = await as(c)(listAvailability, { query: { from: today, to: today } })
     expect(after.gapMinutes).toBe(15)
     const [fresh] = findDeep(await render(c.userId, {}), GapChoice)
     expect(fresh.props).toMatchObject({ initial: { gapMinutes: 15, revision: after.revision } })
@@ -82,6 +89,21 @@ describe('the Time between lessons page', () => {
     expect(await back({ view: 'week', date })).toEqual({ href: `/calendar?view=week&date=${date}` })
     expect((await back({ view: 'month' })).href).toBe('/calendar?view=month')
     for (const params of [{} as Record<string, string | string[]>, { view: 'bogus', date: 'junk' }, { view: 'https://evil.example', date: '//evil.example' }, { view: ['week'], date: [date] }]) expect((await back(params)).href).toBe('/calendar')
+  })
+
+  it('asks the server again for the day it shows when it is not clear whether the gap was saved', async () => {
+    const c = await coach()
+    const today = todayIn(LA)
+    const s = await webSession(c.userId)
+    vi.stubGlobal('fetch', pageFetch(`${webCookieName()}=${s.cookie}`))
+    const before = await as(c)(listAvailability, { query: { from: today, to: today } })
+    const views: GapView[] = []
+    const lost: GapCalls = { ...gapCalls, save: async (wish) => { await gapCalls.save(wish); return null } }
+    const controller = new GapController({ gapMinutes: 0, revision: before.revision }, today, s.boundary, lost, (view) => views.push(view))
+    await controller.choose(30)
+    vi.unstubAllGlobals()
+    expect(views.map((view) => view.phase)).toEqual(['saving', 'checking', 'idle'])
+    expect(controller.state.snapshot).toEqual({ gapMinutes: 30, revision: before.revision + 1 })
   })
 
   it('is for a provider only', async () => {

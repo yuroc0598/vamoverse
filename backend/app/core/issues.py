@@ -1,9 +1,8 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any, NoReturn
+from typing import Any
 
 from pydantic import ValidationError
-from pydantic_core import PydanticCustomError
 
 type Path = tuple[str | int, ...]
 
@@ -14,18 +13,6 @@ class Issue:
     path: Path = ()
     params: Mapping[str, Any] = field(default_factory=dict)
     hard: bool = False
-
-
-def refuse_all(issues: Sequence[Issue]) -> NoReturn:
-    raise PydanticCustomError("app", "refused", {"issues": list(issues)})
-
-
-def refuse(message: str | None = None, *path: str | int, **params: Any) -> NoReturn:
-    refuse_all([Issue(message, path, params)])
-
-
-def refuse_type(message: str | None = None) -> NoReturn:
-    refuse_all([Issue(message, hard=True)])
 
 
 def _locate(error: Any, body: Any) -> tuple[Path, tuple[Path, str] | None]:

@@ -3,6 +3,7 @@ import type { search } from '@/api/sdk.gen'
 import type { FamilyPlayer, FindCard, PeoplePage, PeopleQuery, SearchedPerson } from '@/api/types.gen'
 import type { Wish } from '@/lib/api'
 import { RATING_SYSTEM_LABELS, TIER_LABELS, ratingValueText } from '@/lib/format'
+import { spotOpenedLabel } from '@/lib/session-child'
 
 export type FindSide = 'sessions' | 'players'
 export type { FindCard }
@@ -58,7 +59,6 @@ export const FIND_R4_COPY = {
   dayHintRange: '{range} · Apply this date range.',
   applyDates: 'Apply dates',
   time: 'Time',
-  close: 'Close',
   searching: 'Searching…',
   failed: 'Something went wrong.',
   tryAgain: 'Try again',
@@ -320,6 +320,13 @@ export function cardHref(card: Pick<FindCard, 'target' | 'startsAt' | 'timezone'
   return withFrom(`${base}${forParam}`, FIND_ORIGIN)
 }
 
+export function offeredStatus(card: { offeredPlayers?: FindCard['offeredPlayers'] }, childIds: readonly string[] = []): string | null {
+  const players = card.offeredPlayers ?? []
+  if (players.length === 0) return null
+  const kids = new Set(childIds)
+  return spotOpenedLabel(players.filter((p) => kids.has(p.playerId)).map((p) => firstName(p.name).trim()).filter(Boolean))
+}
+
 export function invitedStatus(card: { invitedPlayers?: FindCard['invitedPlayers'] }, childIds: readonly string[] = []): string | null {
   const players = card.invitedPlayers ?? []
   if (players.length === 0) return null
@@ -355,10 +362,6 @@ export function enrolledInLabel(card: Pick<FindCard, 'booked' | 'enrolled'>, chi
   if (names.length === 1) return FIND_R4_COPY.enrolledIn.replace('{name}', names[0].name)
   const joined = names.length === 2 ? `${names[0].name} and ${names[1].name}` : `${names.slice(0, -1).map((n) => n.name).join(', ')} and ${names[names.length - 1].name}`
   return FIND_R4_COPY.enrolledTogether.replace('{names}', joined)
-}
-
-export function cameFromFind(from: unknown): boolean {
-  return from === FIND_ORIGIN
 }
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/
@@ -421,12 +424,13 @@ export function sessionRow(card: FindCard, childIds: readonly string[] = []): Se
       ? [card.typeText, join([card.scheduleText ?? card.recurrence ?? card.rangeText ?? card.occurrenceText ?? card.whenText, card.levelText]), join([card.providerName, card.priceText])]
       : [card.typeText, join([card.rangeText ?? card.whenText, card.providerName, card.priceText])]
   if (card.kidsOnly) lines.push(FIND_R4_COPY.kidsOnly)
+  const opened = slot ? null : offeredStatus(card, childIds)
   const named = slot ? null : enrolledInLabel(card, childIds)
   const invite = slot ? null : invitedStatus(card, childIds)
   const waitlisted = card.waitlistPosition !== null && card.waitlistPosition !== undefined
     ? FIND_R4_COPY.onWaitlist.replace('{n}', String(card.waitlistPosition))
     : null
-  const status = invite ?? named
+  const status = opened ?? invite ?? named
     ?? (card.booked === true ? FIND_R4_COPY.bookedSelf : waitlisted ?? (card.availability === 'waitlist' ? FIND_R4_COPY.full : slot ? FIND_R4_COPY.available : (card.spotsText ?? FIND_R4_COPY.available)))
   return {
     timeStart: clockLabel(card.startsAt, card.timezone),

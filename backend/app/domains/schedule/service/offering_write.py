@@ -10,7 +10,7 @@ from app.domains.bookings.service.allocation import promote_waitlist
 from app.domains.bookings.service.records import lock_session
 from app.domains.chat.service import class_mode as chat_mode
 from app.domains.schedule.repo import commands as command_repo
-from app.domains.schedule.service.move_preview import booked_in, change_text, move_preview
+from app.domains.schedule.service.move_preview import booked_in, concerned, first_change, move_preview
 from app.domains.schedule.service.offering_edit import add_date_back, apply_offering_update, update_offering
 from app.domains.schedule.service.offerings import fill_count, require_own_offering
 from app.domains.schedule.service.series_status import empty_invite_dates
@@ -49,10 +49,6 @@ async def from_start_of(t: Db, offering_id: str, from_session_id: str | None) ->
     if not row:
         raise fail.not_found("Session")
     return clock.from_ms(max(clock.ms(row["startsAt"]), clock.ms(clock.business_now())))
-
-
-async def first_start_of(t: Db, offering_id: str) -> Any:
-    return await maybe_one(t, command_repo.MOVE_FIRST_SQL, [offering_id, clock.business_now()])
 
 
 async def update_offering_flow(db: Db, provider_id: str, offering_id: str, changes: UpdateOffering) -> UpdatedOffering:
@@ -97,21 +93,16 @@ async def preview_move_offering(db: Db, provider_id: str, offering_id: str, chan
 
     async def _run(t: Db) -> MovePreview:
         from_start = await from_start_of(t, offering_id, changes.from_session_id if "from_session_id" in given else None)
-        session_ids = [
-            r["id"]
-            for r in await t.query(
-                command_repo.move_ids_sql(from_start is not None),
-                [offering_id, clock.business_now(), from_start] if from_start is not None else [offering_id, clock.business_now()],
-            )
-        ]
-        booked = await booked_in(t, session_ids)
-        before = await first_start_of(t, offering_id)
-        await apply_offering_update(t, provider_id, offering_id, changes, choice, allow_move=True, from_start=from_start)
-        same = await maybe_one(t, command_repo.MOVE_SAME_SQL, [before["id"]]) if before else None
-        after = same or await first_start_of(t, offering_id)
-        cancelled = [r["id"] for r in await t.query(command_repo.CANCELLED_IDS_SQL, [session_ids])]
-        changed = before and after and clock.ms(before["startsAt"]) != clock.ms(after["startsAt"])
-        return move_preview(booked, cancelled, change_text(before["startsAt"], after["startsAt"], after["timezone"]) if changed else None)
+        dates = await t.query(
+            command_repo.move_dates_sql(from_start is not None),
+            [offering_id, clock.business_now(), from_start] if from_start is not None else [offering_id, clock.business_now()],
+        )
+        booked = await booked_in(t, [date["id"] for date in dates])
+        done = await apply_offering_update(t, provider_id, offering_id, changes, choice, allow_move=True, from_start=from_start)
+        if booked:
+            affected, gone, change = await concerned(t, booked, done["placeChanged"])
+            return move_preview(affected, gone, change, anyone=True)
+        return move_preview([], (), await first_change(t, offering_id, dates, done["offering"]["timezone"]))
 
     return await dry_run(_run)
 

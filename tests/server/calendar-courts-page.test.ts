@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { daysFromToday } from '@/lib/time'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { daysFromToday } from '../helpers/days'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { addCourt, listCourts } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -42,8 +43,8 @@ function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
 }
 
 async function render(userId: string, params: Record<string, string | string[]>) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return (await CalendarCourtsPage({ searchParams: Promise.resolve(params) })) as ReactElement
 }
 
@@ -51,14 +52,14 @@ describe('the dedicated Courts page', () => {
   it('shows the signed-in coach their own authorized court list through the existing editor, and nobody else’s', async () => {
     const c = await makeProvider('Courts Coach')
     const other = await makeProvider('Other Coach')
-    await as(c)('courts.save', { name: 'Mitchell Park', address: '600 E Meadow Dr', bookingUrl: 'https://example.com/book', bookingNote: 'Opens 7 days ahead at 8am' })
-    await as(other)('courts.save', { name: 'Elsewhere Courts' })
+    await as(c)(addCourt, { body: { name: 'Mitchell Park', address: '600 E Meadow Dr', bookingUrl: 'https://example.com/book', bookingNote: 'Opens 7 days ahead at 8am' } })
+    await as(other)(addCourt, { body: { name: 'Elsewhere Courts' } })
     const tree = await render(c.userId, {})
     const [manager] = findDeep(tree, CourtsManager)
     const courts = manager.props.courts as { name: string; address: string | null }[]
     expect(courts.map((court) => court.name)).toEqual(['Mitchell Park'])
     expect(courts[0].address).toBe('600 E Meadow Dr')
-    expect(manager.props.courts).toEqual(await as(c)('courts.list', {}))
+    expect(manager.props.courts).toEqual((await as(c)(listCourts, { query: {} })).items)
     expect(findDeep(tree, CourtsManager)).toHaveLength(1)
   })
 
@@ -79,7 +80,7 @@ describe('the dedicated Courts page', () => {
 
   it('does not write anything just by being opened', async () => {
     const c = await makeProvider('Quiet Coach')
-    await as(c)('courts.save', { name: 'Quiet Court' })
+    await as(c)(addCourt, { body: { name: 'Quiet Court' } })
     const before = await db.query(`SELECT * FROM courts WHERE provider_id = $1 ORDER BY id`, [c.providerId])
     await render(c.userId, { view: 'week', date: daysFromToday(1) })
     expect(await db.query(`SELECT * FROM courts WHERE provider_id = $1 ORDER BY id`, [c.providerId])).toEqual(before)

@@ -4,12 +4,6 @@ import type { PasswordCodeSent } from '@/api/types.gen'
 import type { Answer, Operation, Wish } from '@/lib/api'
 import type { CodeWindow, PasswordVerifyIo } from '@/lib/password-verify'
 
-export const PASSWORD_VERIFY_OPERATIONS = {
-  send: sendPasswordCode,
-  verify: verifyPasswordCode,
-  save: changePassword,
-} as const
-
 export type Post = <F extends Operation>(operation: F, wish: Wish<F>) => Promise<Answer<F>>
 
 const live: Post = (operation, wish) => send(operation, wish)

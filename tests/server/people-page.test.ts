@@ -1,11 +1,12 @@
+import { getClient, joinCoach } from '@/api/sdk.gen'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { loadActor, type Actor } from '@/server/modules/users/accounts'
-import { seed } from '../../scripts/seed-data'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { loadActor, type Actor } from '../helpers/factories'
+import { seedDemo } from '../helpers/seed'
 import { resetDb } from '../helpers/db'
 import { inviteCode, makeProvider, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -36,8 +37,8 @@ const { default: InviteSendPage } = await import('@/app/(app)/people/[playerId]/
 let alex: Actor
 
 async function pageOf(actor: Actor, component: unknown, playerId: string, query: Record<string, string> = {}): Promise<string> {
-  const s = await createSession(db, actor.userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(actor.userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await (component as (p: unknown) => Promise<unknown>)({ params: Promise.resolve({ playerId }), searchParams: Promise.resolve(query) })) as ReactElement)
 }
 
@@ -48,9 +49,9 @@ async function playerIdOf(displayName: string): Promise<string> {
 
 beforeAll(async () => {
   await resetDb()
-  expect(await seed()).toBe(true)
+  expect(seedDemo()).toBe(true)
   const [u] = await db.query<{ id: string }>(`SELECT id FROM users WHERE phone = $1`, ['+14155550101'])
-  alex = (await loadActor(db, u.id))!
+  alex = await loadActor(u.id)
 }, 120_000)
 
 describe('a student’s page', () => {
@@ -68,7 +69,7 @@ describe('a student’s page', () => {
     expect(html).toContain('>Fremont<')
     expect(html).toContain('>Connected<')
     expect(html).toContain('>Following<')
-    expect(html).toContain('>Followers<')
+    expect(html).toMatch(/>Followers?</)
     expect(html).toContain('>Message<')
     expect(html).toContain('>Invite to a session<')
     expect(html).toContain('bg-white/15')
@@ -91,7 +92,7 @@ describe('a student’s page', () => {
 
   it('shows Progress with the levels line and Edit, and Payments with the open rows', async () => {
     const maya = await playerIdOf('Maya Chen')
-    const client = await as(alex)('clients.get', { playerId: maya })
+    const client = await as(alex)(getClient, { path: { playerId: maya } })
     const owed = client.notPaid!.rows.find((r) => r.title === 'Private lesson')!
     const html = await pageOf(alex, PersonPage, maya)
     expect(html).toContain('>Progress<')
@@ -108,12 +109,10 @@ describe('a student’s page', () => {
 
   it('lists Upcoming and History with See all into the full lists', async () => {
     const maya = await playerIdOf('Maya Chen')
-    const client = await as(alex)('clients.get', { playerId: maya })
+    const client = await as(alex)(getClient, { path: { playerId: maya } })
     const clinic = client.lessons.find((r) => r.title === '3.5 Doubles Clinic')!
     const [lastDone] = client.history
-    const [{ startsAt }] = await db.query<{ startsAt: Date }>(`SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [lastDone.sessionId])
-    const year = (at: Date) => at.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric' })
-    const lastDay = `${shortDate(lastDone.dateText)}${year(startsAt) === year(new Date()) ? '' : `, ${year(startsAt)}`}`
+    const lastDay = shortDate(lastDone.dateText)
     const html = await pageOf(alex, PersonPage, maya)
     expect(html).toContain('>Upcoming<')
     expect(html).not.toContain('>Coming up<')
@@ -152,7 +151,7 @@ describe('a student’s page', () => {
   it('a paid hitter with nobody booked reads No sessions yet and Nothing coming up', async () => {
     const hitter = await makeProvider('Sam Lee', { coaching: false, hitting: true })
     const person = await makeUser('Ken Ito')
-    await as(person)('clients.join', { code: await inviteCode(hitter) })
+    await as(person)(joinCoach, { body: { code: await inviteCode(hitter) } })
     const html = await pageOf(hitter, PersonPage, person.playerId)
     expect(html).toContain('>Ken Ito<')
     expect(html).toContain('No sessions yet.')

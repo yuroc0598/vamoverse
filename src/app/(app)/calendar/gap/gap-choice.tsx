@@ -2,30 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
-import { ApiError } from '@/lib/api'
-import { send } from '@/lib/client/actions'
-import { listAvailability, setLessonGap } from '@/api/sdk.gen'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
-import { GAP_OPTIONS, GapController, type GapResponse, type GapSnapshot, type GapView } from '@/lib/calendar-gap'
+import { GAP_OPTIONS, GapController, type GapSnapshot, type GapView } from '@/lib/calendar-gap'
+import { gapCalls } from '@/lib/client/calendar-gap'
 import { cn } from '@/lib/utils'
-
-export async function sendGap(name: 'availability.setGap' | 'availability.days', body: unknown): Promise<GapResponse | null> {
-  const { gapMinutes, revision, range, chatBoundary } = body as { gapMinutes: number; revision: number; range?: { from: string; to: string }; chatBoundary: string | null }
-  const headers = { 'X-Page-Session': chatBoundary }
-  try {
-    const data = name === 'availability.setGap'
-      ? await send(setLessonGap, { body: { gapMinutes, revision, ...(range ? { range } : {}) }, headers })
-      : await send(listAvailability, { query: { from: range?.from ?? '', to: range?.to ?? '' }, headers })
-    return { status: 200, payload: { data } }
-  } catch (error) {
-    if (error instanceof ApiError) return { status: error.status, payload: { error: { message: error.message, details: error.details } } }
-    return null
-  }
-}
 
 export function GapChoice({ initial, today, chatBoundary }: { initial: GapSnapshot; today: string; chatBoundary: string | null }) {
   const [view, setView] = useState<GapView>({ snapshot: initial, phase: 'idle', note: null })
-  const [controller] = useState(() => new GapController(initial, today, chatBoundary, sendGap, setView))
+  const [controller] = useState(() => new GapController(initial, today, chatBoundary, gapCalls, setView))
 
   useEffect(() => {
     controller.open()

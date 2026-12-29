@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/lib/api'
 import { GROUP_REPORT_COPY as C } from '@/lib/format'
-import { GROUP_REPORT_REASONS as SERVER_REASONS } from '@/server/modules/messaging/reports'
 import {
   canSendGroupReport,
   classifyGroupReportError,
@@ -28,7 +27,6 @@ const run = (actions: GroupReportAction[], from: GroupReportState = initialGroup
 describe('the approved group report copy and wire values', () => {
   it('keeps the exact copy and reason wire values', () => {
     expect(GROUP_REPORT_REASONS).toEqual(['spam', 'harassment', 'other'])
-    expect([...GROUP_REPORT_REASONS]).toEqual([...SERVER_REASONS])
     expect(C.reasons).toEqual({ spam: 'Spam', harassment: 'Harassment', other: 'Something else' })
     expect(C.row).toBe('Report')
     expect(C.title).toBe('Report')

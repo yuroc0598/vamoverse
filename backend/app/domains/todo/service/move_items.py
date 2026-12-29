@@ -28,7 +28,7 @@ from app.shared import time as time_
 from app.shared.format_groups import name_list
 from app.shared.names import first_name
 
-__all__ = ["ANSWER_SHEET", "CANCEL_NOUN", "DATE_NOUNS", "booking_path", "move_head", "move_item", "move_old_text", "move_shifts", "move_what"]
+__all__ = ["ANSWER_SHEET", "CANCEL_NOUN", "DATE_NOUNS", "move_head", "move_item", "move_old_text", "move_shifts", "move_what"]
 
 
 def move_now_text(first: dict[str, Any] | None, time_moves: bool, place_moves: bool, timezone: str) -> str:

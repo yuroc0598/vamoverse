@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { ROSTER_STATUS_LABELS } from '@/lib/format'
 import { gridFrom } from '@/lib/calendar-grid/read'
-import { db } from '@/server/db'
-import { daysFromToday } from '@/lib/time'
+import { db } from '../helpers/db'
+import { daysFromToday } from '../helpers/days'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { createBooking, addCourt, getCalendar, getCoachDays, getRoster } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -40,17 +41,17 @@ type Item = { id: string; who: string | null; statusLabel: string | null; alerts
 async function coachWith(kind: 'private' | 'semi_private' | 'group', capacity: number) {
   const coach = await makeProvider('Alex Rivera')
   await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [coach.providerId])
-  await as(coach)('courts.save', { name: 'Acorn Park' })
+  await as(coach)(addCourt, { body: { name: 'Acorn Park' } })
   const { sessionIds: [sessionId] } = await makeSeries(coach, { kind, title: 'Open session', capacity, priceCents: 0, methods: [], startDate: D, startTime: '09:00', allowOverlap: true })
   const book = async (name: string) => {
     const who = await makeUser(name)
-    const placed = await as(who)('bookings.create', { sessionId })
+    const placed = await as(who)(createBooking, { body: { sessionId } })
     return { who, bookingId: placed.booking.id as string }
   }
   return { coach, sessionId, book }
 }
 const offer = (bookingId: string) => db.query(`UPDATE bookings SET status = 'offered', offer_expires_at = now() + interval '1 day' WHERE id = $1`, [bookingId])
-const days = async (coach: Parameters<typeof as>[0]) => ((await as(coach)('calendar.days', { from: D, to: D })) as unknown as { days: { items: Item[] }[] }).days[0].items
+const days = async (coach: Parameters<typeof as>[0]) => ((await as(coach)(getCoachDays, { query: { from: D, to: D } })) as unknown as { days: { items: Item[] }[] }).days[0].items
 const seatState = async (sessionId: string) => JSON.stringify(await db.query(`SELECT status, payment_status, offer_expires_at IS NOT NULL AS has_offer FROM bookings WHERE session_id = $1 ORDER BY created_at, id`, [sessionId]))
 
 describe('the coach Calendar tells an offered seat from a confirmed one', () => {
@@ -126,10 +127,10 @@ describe('the coach Calendar tells an offered seat from a confirmed one', () => 
     const { coach, sessionId, book } = await coachWith('group', 8)
     const lee = await book('Lee Park')
     await offer(lee.bookingId)
-    const roster = (await as(coach)('sessions.roster', { sessionId })) as unknown as { status: string; playerName: string }[]
+    const roster = (await as(coach)(getRoster, { path: { sessionId: sessionId } })).items
     expect(roster.map((r) => [r.playerName, r.status])).toEqual([['Lee Park', 'offered']])
     expect(ROSTER_STATUS_LABELS[roster[0].status].label).toBe('Spot offered')
-    const mine = (await as(lee.who)('calendar.list', { from: D, to: D } as never)) as unknown as { items: { status: { key: string } | null }[] }
+    const mine = (await as(lee.who)(getCalendar, { query: { from: D, to: D } })) as unknown as { items: { status: { key: string } | null }[] }
     expect(mine.items.map((i) => i.status?.key)).toEqual(['offered'])
   })
 })
@@ -139,8 +140,8 @@ describe('what the default-on grid and the session detail actually show', () => 
     const { coach, book } = await coachWith('private', 1)
     const lee = await book('Lee Park')
     await offer(lee.bookingId)
-    const s = await createSession(db, coach.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(coach.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const shell = (await CalendarPage({ searchParams: Promise.resolve({ view: 'day', date: D }) })) as ReactElement<Record<string, unknown>>
     const tree = typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell
     const find = (node: unknown, out: ReactElement[] = []): ReactElement[] => {
@@ -163,6 +164,6 @@ describe('what the default-on grid and the session detail actually show', () => 
     expect(visible).toContain('Open session')
     expect(visible).toContain('Lee Park · Spot offered')
     expect(html).toMatch(/aria-label="Open session · Lee Park · Spot offered ·/)
-    expect(html.match(/aria-label="[^"]*Spot offered[^"]*"/g)!.every((label) => label.split('Spot offered').length === 2))
+    expect(html.match(/aria-label="[^"]*Spot offered[^"]*"/g)!.every((label) => label.split('Spot offered').length === 2)).toBe(true)
   })
 })

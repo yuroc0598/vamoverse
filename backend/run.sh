@@ -43,5 +43,7 @@ case "${1:-api}" in
     ;;
   worker) shift; exec "${RUN[@]}" -m app.worker "$@" ;;
   migrate) exec "${RUN[@]}" -m app.migrate ;;
-  *) echo "usage: backend/run.sh install | api | worker [frequent] [hourly] | migrate" >&2; exit 2 ;;
+  seed) shift; exec "${RUN[@]}" -m scripts.seed "$@" ;;
+  timeline) shift; exec "${RUN[@]}" -m app.timeline "$@" ;;
+  *) echo "usage: backend/run.sh install | api | worker [frequent] [hourly] | migrate | timeline | seed [fixture]" >&2; exit 2 ;;
 esac

@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { resolveAuth } from '@/server/auth/session'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { resolveAuth } from '@/web/session'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 
@@ -34,7 +33,7 @@ beforeEach(resetDb)
 afterEach(() => { delete process.env.ADULT_GROUPS_ENABLED })
 
 async function signIn(userId: string) {
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, userId, 'web')).token}` })
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await webSession(userId)).cookie}` })
 }
 async function expand(node: ReactNode): Promise<ReactNode> {
   if (Array.isArray(node)) return Promise.all(node.map(expand))

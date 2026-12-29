@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 const mineText = (mine: string | null) =>
-  mine === 'booked' ? 'You’re booked' : mine === 'invited' ? 'You’re invited' : mine === 'waitlisted' ? 'Waitlisted' : mine === 'requested' ? 'Requested' : null
+  mine === 'offered' ? 'A spot opened' : mine === 'booked' ? 'You’re booked' : mine === 'invited' ? 'You’re invited' : mine === 'waitlisted' ? 'Waitlisted' : mine === 'requested' ? 'Requested' : null
 
 export default async function SeriesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

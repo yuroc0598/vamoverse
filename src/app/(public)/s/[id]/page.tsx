@@ -20,6 +20,7 @@ import { AppError } from '@/web/errors'
 import { BookingSheetOpener } from './booking-sheet'
 import { askDateStatusOf, askQuoteOf, checkingBookingOf, dateNoteOf, keepsSpot, levelLabel, pastSessionKept, resolveDateTarget, seriesFirstPickable, seriesPatternLine, sheetFamilyOf, titleWithAges, whoInLine, yourDateRight, yourDateStateOf } from './which-date'
 import { FIND_ORIGIN } from '@/lib/find-r4'
+import { spotOpenedLabel } from '@/lib/session-child'
 import { BOOKING_COPY, CHECKING_COPY, HOLD_COPY, KIND_LABELS, OFFERING_NOUNS, ERROR_REASONS, CLASS_WAITLIST_COPY, JOIN_REQUEST_COPY, ME_TABS_COPY, OFFER_COPY, SESSION_DETAILS_COPY, TO_PAY_COPY, formatHeldUntil, formatMoney, seatsLabel } from '@/lib/format'
 import { HoldNotice } from '@/components/hold-notice'
 import { checkoutNoticeOf } from '@/app/pay/return/return-state'
@@ -163,16 +164,17 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
         ? new Date(a.session.startsAt).getTime() - new Date(b.session.startsAt).getTime()
         : new Date(b.session.startsAt).getTime() - new Date(a.session.startsAt).getTime()).map((b) => {
         const state = yourDateStateOf(b.status)
+        const note = state && state !== 'booked' ? yourDateRight(state, coachFirst, b.position ?? null, b.offerExpiresAt ? formatHeldUntil(b.offerExpiresAt, session.timezone) : null) : null
         return (
           <li key={b.id}>
             <Link href={withFrom(bookingPath(b.id), `/s/${session.id}`)} className="flex items-center justify-between gap-3 p-4 hover:bg-gray-50">
               <span className="flex items-center gap-3">
                 <Avatar name={b.playerName} size={34} />
                 <span><span className="block text-sm font-medium">{dateLine(b.session.startsAt, b.session.endsAt)}</span>
-                  <span className="block text-sm text-muted-foreground">{firstName(b.playerName)}</span></span>
+                  <span className="block text-sm text-muted-foreground">{state === 'opened' ? `${firstName(b.playerName)} · ${note}` : firstName(b.playerName)}</span></span>
               </span>
               <span className="flex items-center gap-2">
-                {state && state !== 'booked' && <span className="shrink-0 text-sm text-muted-foreground">{yourDateRight(state, coachFirst, b.position ?? null)}</span>}
+                {note && state !== 'opened' && <span className="shrink-0 text-sm text-muted-foreground">{note}</span>}
                 <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden />
               </span>
             </Link>
@@ -185,7 +187,11 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
   const cardPattern = seriesPatternLine(row?.repeatWeekdays ?? [], row?.startTime ?? null, session.startsAt, session.endsAt, session.timezone)
   const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([session.locationName, session.locationAddress].filter(Boolean).join(', '))}`
   const inHere = mineUpcoming.filter((b) => b.sessionId === session.id && (b.status === 'confirmed' || b.status === 'held' || b.status === 'attended'))
-  const spotsValue = inHere.length ? whoInLine(inHere.map((b) => firstName(b.playerName))) : seatsLabel(session.seatsTaken, session.capacity)
+  const openedHere = mineUpcoming.filter((b) => b.sessionId === session.id && b.status === 'offered')
+  const children = new Set(view.family.filter((p) => p.guardianUserId).map((p) => p.id))
+  const spotsValue = openedHere.length
+    ? spotOpenedLabel(openedHere.filter((b) => b.playerId && children.has(b.playerId)).map((b) => firstName(b.playerName)))
+    : inHere.length ? whoInLine(inHere.map((b) => firstName(b.playerName))) : seatsLabel(session.seatsTaken, session.capacity)
   const cardNote = [session.note, session.description && session.description !== session.note ? session.description : null, level ? `Level ${level}` : null].filter(Boolean).join(' · ')
   return (
     <div className="space-y-6 pb-[var(--tab-bar-height,calc(62px+env(safe-area-inset-bottom)))] md:pb-0">

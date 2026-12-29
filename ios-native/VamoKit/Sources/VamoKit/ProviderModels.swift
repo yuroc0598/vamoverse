@@ -714,6 +714,11 @@ public struct Answered: Decodable, Sendable, Equatable {
 }
 
 public struct MovePreview: Decodable, Sendable, Equatable {
+    public struct Affected: Decodable, Sendable, Equatable {
+        public let bookingId: String
+    }
+
+    public let affected: [Affected]
     public let paidByCard: [String]?
     public let text: String
 }

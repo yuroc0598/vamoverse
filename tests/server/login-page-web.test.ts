@@ -2,10 +2,9 @@ import { readFileSync } from 'fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement, type ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 import { AuthScreen } from '@/app/login/auth-screen'
 import { createAuthFlow, type AuthIo } from '@/lib/auth-flow'
@@ -73,7 +72,7 @@ describe('the signed-out Sign in page', () => {
 
   it('sends someone who is signed in on to their destination or to onboarding, and shows Sign in to a signed-out visitor and Choose a password to a signed-in account with no password', async () => {
     const maya = await makeUser('Maya Chen')
-    const token = (await createSession(db, maya.userId, 'web')).token
+    const token = (await webSession(maya.userId)).cookie
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${token}` })
     const done = await render({ next: '/calendar' }).then(() => null, (e: { target: string }) => e.target)
     expect(done).toBe('/calendar')
@@ -88,7 +87,7 @@ describe('the signed-out Sign in page', () => {
 
   it('opens Chat after signing in when no destination was asked for', async () => {
     const maya = await makeUser('Maya Chen')
-    const token = (await createSession(db, maya.userId, 'web')).token
+    const token = (await webSession(maya.userId)).cookie
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${token}` })
     const done = await render({}).then(() => null, (e: { target: string }) => e.target)
     expect(done).toBe('/messages')

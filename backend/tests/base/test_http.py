@@ -13,25 +13,24 @@ async def _client() -> httpx.AsyncClient:
 SAME_ORIGIN = {"Sec-Fetch-Site": "same-origin"}
 
 
-async def test_unknown_command_is_404(database: db.Db) -> None:
+async def test_unknown_operation_is_404(database: db.Db) -> None:
     async with await _client() as client:
-        response = await client.post("/api/commands/nope.notreal", json={})
+        response = await client.post("/v1/nope/notreal", json={})
     assert response.status_code == 404
-    assert response.json() == {"error": {"code": "not_found", "message": "Action not found."}}
 
 
 async def test_cookie_without_json_content_type_is_forbidden(database: db.Db, monkeypatch) -> None:
     monkeypatch.setenv("VAMO_DEV_KEY", "test")
     async with await _client() as client:
         await client.post("/api/auth/dev", headers={"X-Vamo-Dev-Key": "test"}, json={"email": "a@example.com", "verify": False})
-        response = await client.post("/api/commands/schedule.public", content="hello", headers={"Content-Type": "text/plain", **SAME_ORIGIN})
+        response = await client.post("/v1/bookings/bogus/checkout", content="hello", headers={"Content-Type": "text/plain", **SAME_ORIGIN})
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "forbidden"
 
 
-async def test_cross_origin_command_is_forbidden(database: db.Db) -> None:
+async def test_cross_origin_request_is_forbidden(database: db.Db) -> None:
     async with await _client() as client:
-        response = await client.post("/api/commands/schedule.public", json={}, headers={"Origin": "https://evil.example"})
+        response = await client.post("/v1/bookings/bogus/checkout", json={}, headers={"Origin": "https://evil.example"})
     assert response.status_code == 403
 
 

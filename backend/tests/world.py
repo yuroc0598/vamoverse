@@ -1,7 +1,10 @@
-from datetime import date, timedelta
+import base64
+from datetime import UTC, date, datetime, timedelta
 from itertools import count
 from typing import Any
 from zoneinfo import ZoneInfo
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from app.core import clock, db, ids
 from app.domains.accounts.family_schemas import NewJunior, OnboardingData
@@ -11,6 +14,8 @@ from app.domains.accounts.service.onboarding import complete_onboarding
 from app.domains.accounts.types import Actor
 from app.domains.bookings.schemas import NewBooking
 from app.domains.bookings.service.booking import book
+from app.domains.connections.service import qr_code
+from app.domains.connections.service.connections import block_request_in_tx, request_connection
 from app.domains.events.schemas import NewEvent
 from app.domains.events.service.family import register_family
 from app.domains.events.service.host_events import create_event, publish_event
@@ -21,10 +26,14 @@ from app.domains.schedule.service.offering_create import create_offering_flow
 _numbers = count(1)
 
 
+def new_phone() -> str:
+    return f"+1628{5_550_000 + next(_numbers)}"
+
+
 async def _signed_up(name: str) -> Actor:
-    number = next(_numbers)
-    made = await ensure_actor(db.db, {"id": ids.new_id("usr"), "email": f"person{number}@example.com", "name": name})
-    await db.db.query("UPDATE users SET phone = $2, phone_verified_at = now(), password_set_at = now() WHERE id = $1", [made["userId"], f"+1628555{number:04}"])
+    phone = new_phone()
+    made = await ensure_actor(db.db, {"id": ids.new_id("usr"), "email": f"person{phone[-7:]}@example.com", "name": name})
+    await db.db.query("UPDATE users SET phone = $2, phone_verified_at = now(), password_set_at = now() WHERE id = $1", [made["userId"], phone])
     actor = await load_actor(db.db, made["userId"])
     assert actor is not None
     return actor
@@ -45,11 +54,27 @@ async def coach(name: str = "Alex Rivera") -> Actor:
     return actor
 
 
-_PACIFIC = ZoneInfo("America/Los_Angeles")
+async def hitter(name: str = "Sam Okafor") -> Actor:
+    return await _onboarded(name, {"playsTennis": False, "offersCoaching": False, "offersHitting": True})
+
+
+LA = ZoneInfo("America/Los_Angeles")
+
+
+def now_utc() -> datetime:
+    return clock.now()
+
+
+def now_la() -> datetime:
+    return clock.now().astimezone(LA)
 
 
 def _today() -> date:
-    return clock.now().astimezone(_PACIFIC).date()
+    return now_la().date()
+
+
+def today() -> str:
+    return _today().isoformat()
 
 
 def in_days(days: int) -> str:
@@ -60,12 +85,63 @@ def current_year() -> int:
     return _today().year
 
 
+def api_weekday(day: str) -> int:
+    return date.fromisoformat(day).isoweekday() % 7
+
+
 def weekday_in(days: int) -> int:
-    return (_today() + timedelta(days=days)).isoweekday() % 7
+    return api_weekday(in_days(days))
+
+
+def next_weekday(weekday: int) -> str:
+    return in_days((weekday - weekday_in(0) + 7) % 7 or 7)
 
 
 def day_name_in(days: int) -> str:
     return ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")[weekday_in(days)]
+
+
+def day_text(days: int) -> str:
+    return (_today() + timedelta(days=days)).strftime("%a, %b %-d")
+
+
+def where_it_is_noon() -> tuple[str, datetime]:
+    zone = f"Etc/GMT{clock.now().hour - 12:+d}"
+    return zone, clock.now().astimezone(ZoneInfo(zone)).replace(tzinfo=None)
+
+
+def la_stamp(day: str, clock_time: str) -> str:
+    return f"{day} {clock_time} America/Los_Angeles"
+
+
+def utc_stamp(day: str, clock_time: str) -> str:
+    return datetime.fromisoformat(f"{day} {clock_time}").replace(tzinfo=LA).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _next_sunday_of(month: int, week: int) -> str:
+    first_days = [date(_today().year + later, month, 1) for later in (0, 1)]
+    sundays = [first + timedelta(days=(6 - first.weekday()) % 7 + 7 * (week - 1)) for first in first_days]
+    return next(day for day in sundays if day > _today()).isoformat()
+
+
+def next_spring_forward() -> str:
+    return _next_sunday_of(3, 2)
+
+
+def next_fall_back() -> str:
+    return _next_sunday_of(11, 1)
+
+
+def printed_qr(user_id: str) -> str:
+    nonce = b"0123456789ab"
+    sealed = AESGCM(qr_code._key()).encrypt(nonce, user_id.encode(), b"vamo-adult-qr-v1")
+    return "q1_" + base64.urlsafe_b64encode(nonce + sealed).rstrip(b"=").decode()
+
+
+async def block(blocker: Actor, blocked: Actor) -> None:
+    asked = await request_connection(db.db, blocked, blocker["userId"], None)
+    async with db.tx() as t:
+        await block_request_in_tx(t, blocker, asked["requestId"], None)
 
 
 async def lesson(teacher: Actor, **changes: Any) -> Any:

@@ -135,9 +135,6 @@ export const listThreadDatesFull = (options: OpBase & { query?: { archived?: boo
 export const hideThreadSession = (options: OpBase): Promise<Record<string, never>> =>
   (options.client ?? client).put(withDefaults(options, '/v1/threads/{threadId}/hidden-sessions/{sessionId}')) as unknown as Promise<Record<string, never>>
 
-export const restoreThreadSession = (options: OpBase): Promise<Record<string, never>> =>
-  (options.client ?? client).delete(withDefaults(options, '/v1/threads/{threadId}/hidden-sessions/{sessionId}')) as unknown as Promise<Record<string, never>>
-
 export const patchOfferingChat = (options: { client?: Client; headers?: Record<string, string>; path: { offeringId: string }; body: { chat?: 'one' | 'dates'; archiveAfterWeeks?: 0 | 1 | 2 | 4 | 8 | null } }): Promise<ChatModeResult> =>
   (options.client ?? client).patch({ responseStyle: 'data', security, url: '/v1/coach/offerings/{offeringId}', ...options }) as unknown as Promise<ChatModeResult>
 

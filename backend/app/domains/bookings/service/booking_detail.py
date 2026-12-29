@@ -21,6 +21,7 @@ from app.domains.payments.service import orders as pay_orders_svc
 from app.domains.payments.service import refunds_due as refunds_svc
 from app.domains.schedule.service import sessions as sched_sessions
 from app.shared import fees, format, time
+from app.shared.due_day import due_day
 from app.shared.wording import (
     BOOKING_COPY,
     MOVE_COPY,
@@ -157,16 +158,9 @@ def _request_text_for(booking: Booking, session: SessionView) -> str:
         amount = format.format_money(booking.get("priceCents", 0) + fees.processing_fee_cents(booking.get("priceCents", 0)))
         card_text = fill(BOOKING_COPY["requestCard"], coach=coach, amount=amount)
         return f"{head} {card_text}"
-    by = time.format_date_time(
-        owed_svc.pay_deadline(
-            session,
-            rule_from(booking, session)["cancelWindowHours"],
-            booking.get("payMethod"),
-            booking.get("cardTiming"),
-        ),
-        session.get("timezone", ""),
-        {"hour": None, "minute": None},
-    )
+    zone = session.get("timezone", "")
+    deadline = owed_svc.pay_deadline(session, rule_from(booking, session)["cancelWindowHours"], booking.get("payMethod"), booking.get("cardTiming"))
+    by = time.format_date_time(due_day(deadline, clock.business_now(), zone), zone, {"hour": None, "minute": None})
     pay_text = fill(BOOKING_COPY["requestPay"], coach=coach, amount=format.format_money(booking.get("priceCents", 0)), when=by)
     return f"{head} {pay_text}"
 

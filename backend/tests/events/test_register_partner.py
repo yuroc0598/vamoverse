@@ -1,31 +1,33 @@
 from pydantic import ValidationError
 
-from app.commands.input_errors import invalid_input
-from app.domains.events.inputs.register import EventRegister
+from app.api.errors import wrong_input
+from app.domains.events.signup_schemas import NewRegistration
 
-BASE = {"eventId": "evt_x", "photoConsent": True}
+BASE = {"optionId": "eop_x", "playerId": "ply_x", "photoConsent": True}
 
 
 def field_of(partner):
     try:
-        EventRegister(**{**BASE, "partner": partner})
+        NewRegistration(**{**BASE, "partner": partner})
     except ValidationError as error:
-        return invalid_input(error, {**BASE, "partner": partner}).details["field"]
+        return wrong_input(error).body()["error"]["details"]["field"]
     return None
 
 
 def test_bad_invite_code_reports_nested_field():
-    assert field_of({"inviteCode": ""}) == "partner.inviteCode"
-    assert field_of({"inviteCode": "x" * 33}) == "partner.inviteCode"
-    assert field_of({"inviteCode": "", "lookingForPartner": 5}) == "partner.inviteCode"
+    assert field_of({"inviteCode": ""}) == "partner.PartnerInviteCode.inviteCode"
+    assert field_of({"inviteCode": "x" * 33}) == "partner.PartnerInviteCode.inviteCode"
+    assert field_of({"inviteCode": "", "lookingForPartner": 5}) == "partner.PartnerInviteCode.inviteCode"
 
 
 def test_other_bad_partners_report_parent_field():
-    for partner in ({}, {"inviteCode": 5}, {"inviteCode": None}, {"lookingForPartner": False}, {"lookingForPartner": 5}, "x", 5, []):
-        assert field_of(partner) == "partner", partner
+    for partner in ({}, {"inviteCode": 5}, {"inviteCode": None}, {"lookingForPartner": False}, {"lookingForPartner": 5}):
+        assert field_of(partner) == "partner.PartnerInviteCode.inviteCode", partner
+    for partner in ("x", 5, []):
+        assert field_of(partner) == "", partner
 
 
 def test_good_partners_keep_their_shape():
-    assert EventRegister(**{**BASE, "partner": {"inviteCode": "abc"}}).plain()["partner"] == {"inviteCode": "abc"}
-    assert EventRegister(**{**BASE, "partner": {"lookingForPartner": True}}).plain()["partner"] == {"lookingForPartner": True}
-    assert EventRegister(**BASE).plain().get("partner") is None
+    assert NewRegistration(**{**BASE, "partner": {"inviteCode": "abc"}}).model_dump(by_alias=True)["partner"] == {"inviteCode": "abc"}
+    assert NewRegistration(**{**BASE, "partner": {"lookingForPartner": True}}).model_dump(by_alias=True)["partner"] == {"lookingForPartner": True}
+    assert NewRegistration(**BASE).model_dump(by_alias=True).get("partner") is None

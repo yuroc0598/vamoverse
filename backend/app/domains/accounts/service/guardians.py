@@ -29,11 +29,10 @@ from app.shared.wording import KID_COPY
 
 if TYPE_CHECKING:
     from app.domains.accounts.family_schemas import NewJunior, OnboardingKid
-    from app.domains.accounts.inputs import AddJuniorInput
     from app.domains.accounts.types import Actor, ConsentRow, JuniorGuardian, LevelPatch, Player
 
 
-async def insert_junior(t: Db, guardian: JuniorGuardian, data: AddJuniorInput | NewJunior | OnboardingKid, ip: str | None, field: str | None = None) -> str:
+async def insert_junior(t: Db, guardian: JuniorGuardian, data: NewJunior | OnboardingKid, ip: str | None, field: str | None = None) -> str:
     display_name = data.display_name or data.name
     if not display_name:
         raise fail.bad_request("Give a name.", {"reason": "name_required", **({"field": f"{field}.displayName"} if field else {})})
@@ -83,7 +82,7 @@ async def insert_junior(t: Db, guardian: JuniorGuardian, data: AddJuniorInput | 
     return player_id
 
 
-async def add_junior(db: Db, actor: Actor, data: AddJuniorInput | NewJunior, ip: str | None) -> Player:
+async def add_junior(db: Db, actor: Actor, data: NewJunior, ip: str | None) -> Player:
     if not actor["adultConfirmed"]:
         raise fail.forbidden("Only adults can add juniors.")
     player_id: str = ""

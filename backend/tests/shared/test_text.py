@@ -14,15 +14,11 @@ def _sort_key(words):
 
 CALLS = {
     "trim": app.core.text.trim,
-    "isBlank": app.core.text.is_blank,
     "length": app.core.text.length,
     "codePoints": app.core.text.code_points,
     "cut": app.core.text.cut,
-    "compare": app.core.text.compare,
     "wellFormed": app.core.text.well_formed,
-    "collapseSpace": app.core.text.collapse_space,
     "encodeUriComponent": app.core.text.encode_uri_component,
-    "queryString": app.core.text.query_string,
     "fill": _fill,
     "sortKey": _sort_key,
 }

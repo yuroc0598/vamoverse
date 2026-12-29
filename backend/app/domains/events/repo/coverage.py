@@ -7,5 +7,8 @@ LET_IN_LATE_SQL = (
 )
 
 
+OWED_SINCE_SQL = "COALESCE(r.owed_since, r.created_at)"
+
+
 def opened_spot_sql(alias: str = "r") -> str:
     return f"({alias}.status = 'invited' AND {alias}.waitlisted_at IS NOT NULL)"

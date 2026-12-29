@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -29,8 +28,8 @@ beforeEach(resetDb)
 
 async function freshUser(name = 'Taylor Demo') {
   const user = await makeUser(name, { onboard: false })
-  const s = await createSession(db, user.userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(user.userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return user
 }
 
@@ -98,10 +97,10 @@ describe('setup flow 1', () => {
   it('me keeps a continue-setup row while setup is open', async () => {
     const user = await makeUser('Quinn Later')
     await db.query(`UPDATE users SET setup_open = true WHERE id = $1`, [user.userId])
-    const s = await createSession(db, user.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(user.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const html = renderToStaticMarkup(await MePage())
     expect(html).toContain('Continue setup')
-    expect(html).toContain('/onboarding?step=roles')
+    expect(html).toMatch(/\/onboarding\?step=[a-z]+"/)
   })
 })

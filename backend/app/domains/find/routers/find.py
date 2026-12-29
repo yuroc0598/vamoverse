@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ValidationError
 
-from app.api.deps import Database, Visitor
+from app.api.deps import Database, Visitor, tracks
 from app.api.paging import PageOf
 from app.api.route import ApiRoute
 from app.core import clock
@@ -82,10 +82,15 @@ def _filters(query: Annotated[SearchQuery, Query()]) -> FindQuery:
         raise RequestValidationError([{**entry, "loc": ("body", *entry["loc"])} for entry in wrong.errors()]) from wrong
 
 
+def _several(given: dict[str, Any]) -> dict[str, Any]:
+    return {key: found if isinstance(found := given[key], list) else [found] for key in ("what", "days", "times") if key in given}
+
+
 Filters = Annotated[FindQuery, Depends(_filters)]
+SEARCHED = tracks("search.find", keep=["matchLevel", "maxPriceCents"], extra=_several, text="q", results=True)
 
 
-@router.get("/search", summary="Search coaches, hitting partners, open sessions and camps by name, club or area.")
+@router.get("/search", dependencies=[SEARCHED], summary="Search coaches, hitting partners, open sessions and camps by name, club or area.")
 async def search(db: Database, visitor: Visitor, page: PageOf, filters: Filters) -> FindResult:
     return await find_service.find_search(db, visitor, filters, page)
 
@@ -95,7 +100,11 @@ async def list_coaches(db: Database, visitor: Visitor, page: PageOf, kind: Kind 
     return page.of(await discovery.find_providers(db, kind or "any", area, query, visitor["userId"] if visitor else None), lambda provider: provider["id"])
 
 
-@router.get("/coaches/{slug}", summary="A coach page: profile, where they teach, prices, open times, groups, camps and lesson packs.")
+@router.get(
+    "/coaches/{slug}",
+    dependencies=[tracks("provider.viewed")],
+    summary="A coach page: profile, where they teach, prices, open times, groups, camps and lesson packs.",
+)
 async def get_coach(db: Database, visitor: Visitor, slug: Slug) -> CoachPage:
     return await find_page.find_page(db, visitor, slug, clock.fixture_business_now())
 

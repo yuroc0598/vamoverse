@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { CHAT_LABELS, ADULT_GROUP_COPY } from '@/lib/format'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, startThread } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const state = vi.hoisted(() => ({
@@ -76,15 +76,15 @@ async function world() {
     title: 'Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
-  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  await as(noah)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
+  await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  await as(noah)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  const { threadId } = await as(coach)(startThread, { body: { sessionId: series.sessionIds[0] } })
   return { coach, maya, noah, threadId }
 }
 
 async function render(userId: string, page: unknown, id: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  state.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  state.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   state.calls = []
   return renderToStaticMarkup(((await (page as (p: never) => Promise<unknown>)({ params: Promise.resolve({ id }) } as never)) as ReactElement))
 }

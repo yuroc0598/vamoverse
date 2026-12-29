@@ -132,7 +132,3 @@ export const LEGAL_PRIVACY: { title: string; blocks: LegalBlock[] } = {
     { p: "(415) 555-0100" },
   ],
 };
-
-export function legalText(doc: { blocks: LegalBlock[] }): string {
-  return doc.blocks.map((b) => ('h' in b ? b.h : 'p' in b ? b.p : 'eff' in b ? b.eff : b.li)).join('\n')
-}

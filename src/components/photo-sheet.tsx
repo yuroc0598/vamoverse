@@ -2,12 +2,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { Camera } from 'lucide-react'
-import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
 import { Sheet } from '@/components/sheet'
 import { send } from '@/lib/client/actions'
-import { getAccount, removeMyPhoto, removePlayerPhoto, setMyPhoto, setPlayerPhoto } from '@/api/sdk.gen'
-import { ask } from '@/lib/client/ask'
+import { getAccount, removeMyPhoto, setMyPhoto } from '@/api/sdk.gen'
 import { choose } from '@/lib/client/choose'
 import { classifyWrite } from '@/lib/client/autosave-failure'
 import { PHOTO_SHEET_COPY as C, PROFILE_COPY } from '@/lib/format'
@@ -24,74 +22,6 @@ function readAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error)
     reader.readAsDataURL(file)
   })
-}
-
-export function PhotoButton({ name, photoUrl, playerId, size = 64, shape = 'round' }: { name: string; photoUrl: string | null; playerId: string; size?: number; shape?: 'round' | 'square' }) {
-  const router = useRouter()
-  const [open, setOpen] = useState(false)
-  const [pending, setPending] = useState(false)
-  const close = useCallback(() => setOpen(false), [])
-  const first = name.trim().split(/\s+/)[0] || name
-  const title = C.kid.replace('{name}', first)
-
-  async function upload(file: File | undefined) {
-    if (!file) return
-    const problem = photoFileProblem(file)
-    if (problem) return toast.error(problem)
-    setPending(true)
-    try {
-      await send(setPlayerPhoto, { path: { playerId }, body: { image: await readAsDataUrl(file) } })
-      setOpen(false)
-      toast.success(C.saved)
-      router.refresh()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function remove() {
-    if (!(await ask(C.removeKid.replace('{name}', first), C.remove, undefined, 'danger'))) return
-    setPending(true)
-    try {
-      await send(removePlayerPhoto, { path: { playerId } })
-      setOpen(false)
-      toast.success(C.removed)
-      router.refresh()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
-    } finally {
-      setPending(false)
-    }
-  }
-
-  const fileInput = (capture: boolean) => (
-    <input type="file" accept="image/*" {...(capture ? { capture: 'user' as const } : {})} className="sr-only" disabled={pending}
-      onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = '' }} />
-  )
-
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={title} data-log="family.photo"
-        className={shape === 'square' ? 'relative shrink-0' : 'relative shrink-0 rounded-full'} style={{ width: size, height: size }}>
-        <Avatar name={name} photoUrl={photoUrl} size={size} shape={shape} />
-        <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-emerald-pearl-line bg-white text-emerald-pearl-fir" aria-hidden>
-          <Camera className="h-3 w-3" />
-        </span>
-      </button>
-      <Sheet title={title} open={open} onClose={close}>
-        <p className="-mt-2 mb-3 text-sm text-muted-foreground">{C.kidSeenBy.replace('{name}', first)}</p>
-        <div className="mb-4 flex justify-center"><Avatar name={name} photoUrl={photoUrl} size={96} /></div>
-        <ul className="divide-y overflow-hidden rounded-2xl border">
-          <li><label className={rowClass} data-log="photo.take">{C.take}{fileInput(true)}</label></li>
-          <li><label className={rowClass} data-log="photo.choose">{C.choose}{fileInput(false)}</label></li>
-          {photoUrl && <li><button type="button" className={`${rowClass} text-red-700`} disabled={pending} onClick={remove} data-log="photo.remove">{C.remove}</button></li>}
-        </ul>
-        {pending && <p className="mt-3 text-center text-sm text-muted-foreground">{C.saving}</p>}
-      </Sheet>
-    </>
-  )
 }
 
 export function AccountPhoto({ name, photoUrl, boundary }: { name: string; photoUrl: string | null; boundary: string | null }) {

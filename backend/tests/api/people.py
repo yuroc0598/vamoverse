@@ -1,4 +1,5 @@
 from typing import Any
+from uuid import uuid4
 
 import httpx
 
@@ -31,3 +32,10 @@ async def on_this_page(person: Actor) -> dict[str, str]:
 def refusal(answer: httpx.Response) -> tuple[int, str, Any]:
     error = answer.json()["error"]
     return answer.status_code, error["code"], (error.get("details") or {}).get("reason")
+
+
+async def delete_account(api: httpx.AsyncClient, phone: dict[str, str]) -> httpx.Response:
+    path = "/v1/me/account/delete"
+    await api.post(f"{path}/codes", headers={**phone, "Idempotency-Key": uuid4().hex})
+    checked = await api.post(f"{path}/codes/verify", headers={**phone, "Idempotency-Key": uuid4().hex}, json={"code": "000000"})
+    return await api.post(path, headers={**phone, "Idempotency-Key": uuid4().hex}, json={"confirm": "DELETE", "proof": checked.json().get("proof")})

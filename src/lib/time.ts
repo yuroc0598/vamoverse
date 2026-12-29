@@ -92,10 +92,6 @@ export function todayIn(timeZone: string, now = new Date()): string {
   return zonedParts(now, timeZone).date
 }
 
-export function daysFromToday(days: number, timeZone = DEFAULT_TIME_ZONE): string {
-  return addDays(todayIn(timeZone), days)
-}
-
 export function addMinutesToTime(time: string, minutes: number): string {
   const [h, m] = time.split(':').map(Number)
   const total = h * 60 + m + minutes
@@ -156,45 +152,6 @@ export const US_TIME_ZONES = [
   { value: 'America/Anchorage', label: 'Alaska' },
   { value: 'Pacific/Honolulu', label: 'Hawaii' },
 ]
-
-export function timeZoneText(timeZone: string): string {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longGeneric' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value ?? timeZone
-  return name.replace(/ Standard Time$/, ' time').replace(/ Time$/, ' time')
-}
-
-function thanksgiving(year: number): string {
-  const first = new Date(Date.UTC(year, 10, 1)).getUTCDay()
-  const day = 1 + ((4 - first + 7) % 7) + 21
-  return `${year}-11-${String(day).padStart(2, '0')}`
-}
-
-const holidaysOf = (year: number) => [`${year}-01-01`, `${year}-07-04`, thanksgiving(year), `${year}-12-25`]
-
-export function defaultCampWeek(today: string): { startDate: string; endDate: string } {
-  let start = addDays(today, 14)
-  start = addDays(start, (8 - weekdayOf(start)) % 7)
-  for (let i = 0; i < 10; i++) {
-    const end = addDays(start, 4)
-    const years = [Number(start.slice(0, 4)), Number(end.slice(0, 4))]
-    if (!years.flatMap(holidaysOf).some((h) => h >= start && h <= end)) return { startDate: start, endDate: end }
-    start = addDays(start, 7)
-  }
-  return { startDate: start, endDate: addDays(start, 4) }
-}
-
-export function datesList(dates: (Date | string)[], timeZone: string): string {
-  const sorted = [...dates].map((d) => new Date(d)).sort((a, b) => a.getTime() - b.getTime())
-  const month = (d: Date) => new Intl.DateTimeFormat('en-US', { timeZone, month: 'short' }).format(d)
-  const day = (d: Date) => new Intl.DateTimeFormat('en-US', { timeZone, day: 'numeric' }).format(d)
-  const parts: string[] = []
-  let last = ''
-  for (const d of sorted) {
-    const m = month(d)
-    parts.push(m === last ? day(d) : `${m} ${day(d)}`)
-    last = m
-  }
-  return parts.join(', ')
-}
 
 export function chatTime(instant: Date | string, timeZone: string, now: Date): string {
   const at = new Date(instant)

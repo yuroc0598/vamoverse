@@ -1,10 +1,10 @@
+import { createBooking, startThread, createChatGroup, leaveThread, sendMessage } from '@/api/sdk.gen'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
@@ -32,8 +32,8 @@ const { AppError } = await import('@/web/errors')
 beforeEach(resetDb)
 
 async function open(userId: string, id: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await ThreadPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never)) as ReactElement)
 }
 
@@ -44,8 +44,8 @@ describe('a chat that is no longer open goes to the Chat list', () => {
     const maya = await makeUser('Maya Chen')
     const dave = await makeUser('Dave Kim')
     const series = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 10 })
-    await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-    const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+    await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+    const direct = (await as(maya)(startThread, { body: { providerId: coach.providerId } })).threadId
     await expect(open(dave.userId, direct)).rejects.toMatchObject({ digest: 'NEXT_REDIRECT;replace;/messages;307;' })
     await expect(open(dave.userId, 'thr_bogus000000000000000000000')).rejects.toMatchObject({ digest: 'NEXT_REDIRECT;replace;/messages;307;' })
   })
@@ -57,8 +57,8 @@ describe('a chat that is no longer open goes to the Chat list', () => {
     const dave = await makeUser('Dave Kim')
     const [lo, hi] = maya.userId < dave.userId ? [maya.userId, dave.userId] : [dave.userId, maya.userId]
     await db.query(`INSERT INTO connections (user_a, user_b, source) VALUES ($1, $2, 'invite') ON CONFLICT DO NOTHING`, [lo, hi])
-    const made = await as(maya)('messages.newGroup', { requestId: 'gone-1', name: 'Gone group', userIds: [dave.userId] })
-    await as(dave)('messages.leave', { threadId: made.threadId })
+    const made = await as(maya)(createChatGroup, { body: { name: 'Gone group', userIds: [dave.userId] } })
+    await as(dave)(leaveThread, { path: { threadId: made.threadId } })
     await expect(open(dave.userId, made.threadId)).rejects.toMatchObject({ digest: 'NEXT_REDIRECT;replace;/messages;307;' })
   })
 
@@ -67,9 +67,9 @@ describe('a chat that is no longer open goes to the Chat list', () => {
     await verifySafety(coach)
     const maya = await makeUser('Maya Chen')
     const series = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 10 })
-    await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-    const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
-    await as(maya)('messages.send', { threadId: direct, body: 'Hello coach' })
+    await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+    const direct = (await as(maya)(startThread, { body: { providerId: coach.providerId } })).threadId
+    await as(maya)(sendMessage, { path: { threadId: direct }, body: { body: 'Hello coach' } })
     expect(await open(maya.userId, direct)).toContain('Hello coach')
   })
 

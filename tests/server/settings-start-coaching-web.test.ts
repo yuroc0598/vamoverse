@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
 import { matchAppRoute } from '@/lib/app-routes'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { getMePage, addJunior } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -33,8 +33,8 @@ const { default: MePage } = await import('@/app/(app)/me/page')
 beforeEach(resetDb)
 
 async function signIn(userId: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 const settings = async (userId: string) => { await signIn(userId); return renderToStaticMarkup((await SettingsPage()) as ReactElement) }
 const myPage = async (userId: string) => { await signIn(userId); return renderToStaticMarkup((await MyPage()) as ReactElement) }
@@ -46,7 +46,7 @@ const STATIC_ROWS = ['/settings/notifications', '/settings/password', '/settings
 
 async function parentWithChild() {
   const dave = await makeUser('Dave Kim')
-  await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
+  await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } })
   return dave
 }
 
@@ -71,7 +71,7 @@ describe('Settings no longer lists the legacy Start coaching row', () => {
 
   it('an eligible player with the legacy server row still in me.get gets the same Settings as a coach, with no business route link', async () => {
     const maya = await makeUser('Maya Chen')
-    const me = await as(maya)('me.get', {})
+    const me = await as(maya)(getMePage)
     const start = me.groups.find((g: { key: string }) => g.key === 'coaching')?.rows.find((r: { key: string }) => r.key === 'start')
     expect(start).toMatchObject({ key: 'start', title: 'Start coaching', path: START_PATH })
     const html = await settings(maya.userId)
@@ -102,7 +102,7 @@ describe('the other Start coaching entries are untouched', () => {
   it('the server keeps the legacy start row in me.get for older clients and stays eligible-only', async () => {
     const maya = await makeUser('Maya Chen')
     const coach = await makeProvider('Alex Rivera')
-    const rows = async (a: { userId: string }) => (await as(a as never)('me.get', {})).groups.find((g: { key: string }) => g.key === 'coaching')?.rows.map((r: { key: string }) => r.key) ?? []
+    const rows = async (a: { userId: string }) => (await as(a as never)(getMePage)).groups.find((g: { key: string }) => g.key === 'coaching')?.rows.map((r: { key: string }) => r.key) ?? []
     expect(await rows(maya)).toContain('start')
     expect(await rows(coach)).not.toContain('start')
   })
@@ -120,9 +120,8 @@ describe('the removal is Settings wiring only', () => {
     expect(layout).not.toContain("rows('coaching')")
   })
 
-  it('keeps the Me grouping filter, the server row, My page and the onboarding welcome route as they were', () => {
-    expect(read('src/lib/settings-layout.ts')).toContain("if (groupKey === 'coaching') return rows.filter((r) => r.key !== 'start')")
-    expect(read('src/server/modules/users/me.ts')).toContain("row('start', M.startCoaching, '/settings/business?welcome=1')")
+  it('keeps the server row, My page and the onboarding welcome route as they were', () => {
+    expect(read('src/app/(app)/me/my-page/page.tsx')).toContain('data-log="myPage.startCoaching"')
     expect(read('src/lib/my-page.ts')).toContain("export const START_COACHING_PATH = '/settings/business?welcome=1'")
     expect(read('src/app/(app)/me/my-page/page.tsx')).toContain('START_COACHING_FROM_MY_PAGE')
     expect(read('src/app/(app)/settings/business/page.tsx')).toContain('startCoachingEligible(actor)')

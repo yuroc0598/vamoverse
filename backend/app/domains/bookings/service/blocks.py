@@ -12,7 +12,7 @@ from app.domains.events.service.waitlist import promote_event_waitlist
 from app.domains.payments.service.core import cancel_open_checkouts
 
 if TYPE_CHECKING:
-    from app.domains.bookings.types import ChildRequestsClosed, ChildRequestsClosedCounts, PairClosed, PairClosedCounts
+    from app.domains.bookings.types import PairClosed, PairClosedCounts
 
 PAIR_BOOKING_STATUSES = ["held", "invited", "requested", "waitlisted", "offered"]
 
@@ -72,20 +72,3 @@ async def end_everything_between(t: Db, user_a_id: str, user_b_id: str) -> PairC
         await t.query(repo.END_LESSON_REQUEST, [row["id"], "expired"])
         closed["lessonRequests"] += 1
     return {"effects": no_effects(), "pages": pages, "closed": closed}
-
-
-async def end_child_requests(t: Db, player_id: str) -> ChildRequestsClosed:
-    closed: ChildRequestsClosedCounts = {"bookings": 0, "lessonRequests": 0}
-    pages: list[str] = []
-    booking_ids: list[str] = []
-    lesson_request_ids: list[str] = []
-    for b in await t.query(repo.CHILD_OPEN_BOOKINGS, [player_id, ["requested"]]):
-        pages.extend(await cancel_pending_checkouts(t, b["id"]))
-        await t.query(repo.END_BOOKING, [b["id"], "declined"])
-        closed["bookings"] += 1
-        booking_ids.append(b["id"])
-    for row in await t.query(repo.CHILD_OPEN_LESSON_REQUESTS, [player_id, PAIR_LESSON_STATUSES]):
-        await t.query(repo.END_LESSON_REQUEST, [row["id"], "expired"])
-        closed["lessonRequests"] += 1
-        lesson_request_ids.append(row["id"])
-    return {"pages": pages, "closed": closed, "bookingIds": booking_ids, "lessonRequestIds": lesson_request_ids}

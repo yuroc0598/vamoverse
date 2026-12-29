@@ -46,10 +46,6 @@ export function inviteOf(value: unknown): InviteCard | null {
   return null
 }
 
-export interface InviteViewer {
-  isCoach: boolean
-}
-
 export interface InviteDeps {
   accept: () => Promise<{ checkoutUrl: string | null }>
   decline: () => Promise<unknown>

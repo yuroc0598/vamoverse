@@ -2,21 +2,21 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { call, connect } from '@/lib/api'
 import { createPasswordVerifyIo, type Post } from '@/lib/client/password-verify-io'
 import { createPasswordVerifyFlow } from '@/lib/password-verify'
-import { createSession, sessionForToken } from '@/server/auth/sessions'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { db } from '@/server/db'
-import { DEV_PHONE_CODE } from '@/server/modules/users/auth'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { db, resetDb } from '../helpers/db'
 import { makeUser, verifyMobile } from '../helpers/factories'
+
+const DEV_PHONE_CODE = '000000'
 
 beforeEach(async () => { await resetDb() })
 
+const sessionOf = async (sessionId: string) => (await db.query(`SELECT 1 FROM auth_sessions WHERE id = $1 AND revoked_at IS NULL`, [sessionId]))[0]
+
 async function signedIn(userId: string) {
-  const { token } = await createSession(db, userId, 'web')
-  const { id } = (await sessionForToken(db, token))!
+  const { cookie: token, boundary, sessionId } = await webSession(userId)
   const api = connect(process.env.API_URL!)
   const post: Post = (operation, wish) => call(operation, wish, api, { Authorization: `Bearer ${token}`, 'Idempotency-Key': crypto.randomUUID() })
-  return { token, post, boundary: chatBoundaryOf(id) }
+  return { sessionId, post, boundary }
 }
 
 describe('changing the password on Web, against the real server', () => {
@@ -36,8 +36,8 @@ describe('changing the password on Web, against the real server', () => {
     expect(flow.state().done).toBe(true)
     const [row] = await db.query<{ hash: string }>(`SELECT password_hash AS hash FROM users WHERE id = $1`, [maya.userId])
     expect(row.hash).not.toBe('old')
-    expect(await sessionForToken(db, here.token)).toBeTruthy()
-    expect(await sessionForToken(db, other.token)).toBeFalsy()
+    expect(await sessionOf(here.sessionId)).toBeTruthy()
+    expect(await sessionOf(other.sessionId)).toBeFalsy()
   })
 
   it('saves nothing without a code that was checked', async () => {

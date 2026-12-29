@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, Literal, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from app.core import clock
 from app.core.db import Db
@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from app.domains.find.schemas import FindQuery
     from app.domains.find.types import RawCard, SlotRow
 
-Role = Literal["private", "hitting"]
 MINUTE = 60_000
 
 

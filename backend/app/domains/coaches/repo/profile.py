@@ -71,23 +71,10 @@ async def get_timezone(db: Db, provider_id: str) -> str | None:
     return row["timezone"] if row else None
 
 
-async def exists(db: Db, provider_id: str) -> bool:
-    return await maybe_one(db, "SELECT id FROM providers WHERE id = $1", [provider_id]) is not None
-
-
 async def display_name(db: Db, provider_id: str) -> str | None:
     row = await maybe_one(
         db,
         "SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1",
-        [provider_id],
-    )
-    return row["name"] if row else None
-
-
-async def coach_name(db: Db, provider_id: str) -> str | None:
-    row = await maybe_one(
-        db,
-        "SELECT u.display_name AS name FROM providers p JOIN users u ON u.id = p.user_id WHERE p.id = $1",
         [provider_id],
     )
     return row["name"] if row else None

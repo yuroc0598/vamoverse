@@ -125,14 +125,6 @@ class DrawStanding(TypedDict):
     rank: int
 
 
-class Division(TypedDict):
-    id: str
-    eventId: str
-    label: str
-    format: Literal["singles", "doubles"] | None
-    levelSystem: Literal["utr", "ntrp", "wtn"] | None
-
-
 class MatchRow(TypedDict):
     id: str
     optionId: str
@@ -790,18 +782,9 @@ class RegistrationRow(TypedDict):
     offerExpiresAt: NotRequired[Instant | None]
     waitlistedAt: NotRequired[Instant | None]
     admittedAt: NotRequired[Instant | None]
+    owedSince: Instant
     waiverId: NotRequired[str | None]
     orderId: NotRequired[str | None]
-
-
-class RegisterInput(TypedDict):
-    eventId: str
-    optionId: str
-    playerId: str
-    photoConsent: bool
-    waiver: NotRequired[dict[str, Any] | None]
-    partner: NotRequired[dict[str, Any] | None]
-    method: NotRequired[Literal["card", "venmo", "zelle", "cash"] | None]
 
 
 class InviteToOptionInput(TypedDict):
@@ -1515,22 +1498,6 @@ class HostingResult(TypedDict):
     invites: list[EventCard]
 
 
-class DeletedResult(TypedDict):
-    deleted: bool
-
-
-class RemovedResult(TypedDict):
-    removed: bool
-
-
-class DeclinedResult(TypedDict):
-    declined: bool
-
-
-class LeftResult(TypedDict):
-    left: bool
-
-
 class UpdatedEvent(EventDetail):
     notified: int
 
@@ -1963,30 +1930,6 @@ class EventRefunds(TypedDict):
     days: list[RefundDayEntry]
     rows: list[RefundRow]
     sums: RefundSums
-
-
-class SignupQuoteChild(TypedDict):
-    playerId: str
-    name: str
-
-
-class SignupQuoteDay(TypedDict):
-    dayId: str
-    startsAt: Instant
-    status: str
-
-
-class SignupCurrentQuote(TypedDict):
-    registrationId: str
-    status: str
-    version: str
-    amountCents: int
-    priceCents: int
-    fullDaysBefore: int
-    latePct: int
-    freeUntil: Instant | None
-    days: list[SignupQuoteDay]
-    children: list[SignupQuoteChild]
 
 
 class AdmittedSignup(TypedDict):

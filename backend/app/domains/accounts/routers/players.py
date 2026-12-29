@@ -1,12 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, status
+from fastapi import APIRouter, Path, Request, status
 
 from app.api.caller import CallerDep
 from app.api.deps import CurrentUser, Database, tracks
 from app.api.once import ONCE
 from app.api.route import ApiRoute
-from app.core.activity.record import safely_forget, safely_who_to_forget
 from app.core.bodies import Complete
 from app.domains.accounts.family_schemas import NewJunior, PlayerChanges
 from app.domains.accounts.service import guardians, players
@@ -38,11 +37,9 @@ async def add_junior(db: Database, actor: CurrentUser, who: CallerDep, wish: New
     dependencies=[tracks("junior.removed")],
     summary="Remove a junior you manage. Refused while they have anything coming up or settling.",
 )
-async def remove_junior(db: Database, actor: CurrentUser, player_id: PlayerId) -> None:
-    forget = await safely_who_to_forget(db, "family.removeJunior", actor, {"playerId": player_id})
+async def remove_junior(request: Request, db: Database, actor: CurrentUser, player_id: PlayerId) -> None:
     await guardians.remove_junior(db, actor, player_id)
-    if forget:
-        await safely_forget(db, forget)
+    request.state.leaving = {"userId": None, "playerIds": [player_id]}
 
 
 @router.patch("/{playerId}", summary="Change a player profile you manage. What you leave out stays as it is.")

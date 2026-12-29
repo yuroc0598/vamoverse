@@ -1570,6 +1570,16 @@ export const listCoachesResponseTransformer = async (data: any): Promise<ListCoa
     return data;
 };
 
+const offeredPlayerSchemaResponseTransformer = (data: any) => {
+    data.heldUntil = new Date(data.heldUntil);
+    return data;
+};
+
+const campCardSchemaResponseTransformer = (data: any) => {
+    data.offeredPlayers = data.offeredPlayers.map((item: any) => offeredPlayerSchemaResponseTransformer(item));
+    return data;
+};
+
 const invitedPlayerSchemaResponseTransformer = (data: any) => {
     if (data.holdUntil) {
         data.holdUntil = new Date(data.holdUntil);
@@ -1579,10 +1589,12 @@ const invitedPlayerSchemaResponseTransformer = (data: any) => {
 
 const pageGroupSchemaResponseTransformer = (data: any) => {
     data.invitedPlayers = data.invitedPlayers.map((item: any) => invitedPlayerSchemaResponseTransformer(item));
+    data.offeredPlayers = data.offeredPlayers.map((item: any) => offeredPlayerSchemaResponseTransformer(item));
     return data;
 };
 
 const coachPageSchemaResponseTransformer = (data: any) => {
+    data.camps = data.camps.map((item: any) => campCardSchemaResponseTransformer(item));
     data.groups = data.groups.map((item: any) => pageGroupSchemaResponseTransformer(item));
     data.packs = data.packs.map((item: any) => packageSchemaResponseTransformer(item));
     return data;
@@ -2664,6 +2676,7 @@ const findCardSchemaResponseTransformer = (data: any) => {
         data.endsAt = new Date(data.endsAt);
     }
     data.invitedPlayers = data.invitedPlayers.map((item: any) => invitedPlayerSchemaResponseTransformer(item));
+    data.offeredPlayers = data.offeredPlayers.map((item: any) => offeredPlayerSchemaResponseTransformer(item));
     if (data.startsAt) {
         data.startsAt = new Date(data.startsAt);
     }

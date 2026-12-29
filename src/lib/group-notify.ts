@@ -34,7 +34,3 @@ export function stateLabel(state: NotifyState, choice: MuteChoice | null = null)
   }
   return N.all
 }
-
-export function notifyInput(threadId: string, pick: { tier: NotifyTier } | { mute: MuteChoice }): { threadId: string; tier: NotifyTier } | { threadId: string; mute: MuteChoice } {
-  return 'tier' in pick ? { threadId, tier: pick.tier } : { threadId, mute: pick.mute }
-}

@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { completeOnboarding, setupLater } from '@/api/sdk.gen'
 import { ApiError, call, connect } from '@/lib/api'
 import { readSetupSave, saveSetupOnce, type SetupSave } from '@/lib/setup-draft'
-import { createSession } from '@/server/auth/sessions'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { db, resetDb } from '../helpers/db'
 import { makeUser, verifyMobile } from '../helpers/factories'
 
 type Done = { kids: { id: string }[]; next: string }
@@ -31,7 +30,7 @@ async function nina(tag: string) {
   const user = await makeUser('Nina Park', { onboard: false })
   await verifyMobile(user, `+1415555${tag}`)
   await db.query(`UPDATE users SET password_hash = 'set', password_set_at = now() WHERE id = $1`, [user.userId])
-  const { token } = await createSession(db, user.userId, 'web')
+  const { cookie: token } = await webSession(user.userId)
   const api = connect(process.env.API_URL!)
   const asks: string[] = []
   const ask = async (save: SetupSave): Promise<Done> => {

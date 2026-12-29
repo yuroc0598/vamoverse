@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { runCommand } from '@/server/commands/run'
-import { db } from '@/server/db'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { postOperation, type WebSession } from '../helpers/web'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
-import { resetDb } from '../helpers/db'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, listThreadMembers, startThread } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
-import type { Actor } from '@/server/modules/users/accounts'
+import type {} from '../helpers/factories'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -41,23 +41,22 @@ async function world() {
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
   await db.query(`UPDATE offerings SET chat_mode = 'dates'`)
-  for (const who of [maya, sam]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
-  const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+  for (const who of [maya, sam]) await as(who)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  await db.query(`DELETE FROM messages WHERE kind <> 'text'`)
+  const { threadId } = await as(coach)(startThread, { body: { sessionId: series.sessionIds[0] } })
+  const direct = (await as(maya)(startThread, { body: { providerId: coach.providerId } })).threadId
   return { coach, maya, sam, threadId, direct }
 }
 
 async function thread(userId: string, id: string, draft: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   const shell = (await ThreadPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({ draft }) })) as ReactElement
   return renderToStaticMarkup(shell)
 }
 
-function openPicker(actor: Actor, threadId: string, key: string, boundary: string | null) {
-  return runCommand('messages.members', { threadId, mentionPicker: true, chatBoundary: boundary }, {
-    actor, authKind: 'web', authSessionKey: key, requestId: 'mention-picker', ip: null,
-  }) as Promise<{ members: { mention: string; label: string; photoUrl: string | null }[] }>
+function openPicker(session: WebSession, threadId: string, boundary: string | null) {
+  return postOperation(session.cookie, listThreadMembers, { path: { threadId }, query: { mentionPicker: true }, headers: { 'X-Page-Session': boundary } })
 }
 
 describe('the Web mention picker', () => {
@@ -73,16 +72,17 @@ describe('the Web mention picker', () => {
 
   it('projects only current viewer-safe labels and refuses a changed Web session before returning data', async () => {
     const w = await world()
-    const key = 'web-picker-session'
-    const boundary = chatBoundaryOf(key)
-    const coach = await openPicker(w.coach, w.threadId, key, boundary)
+    const coachSession = await webSession(w.coach.userId)
+    const mayaSession = await webSession(w.maya.userId)
+    const boundary = coachSession.boundary
+    const coach = await openPicker(coachSession, w.threadId, boundary)
     expect(coach.members.map((m) => m.label).sort()).toEqual(['Maya Chen', 'Sam Okafor'])
-    const maya = await openPicker(w.maya, w.threadId, key, boundary)
+    const maya = await openPicker(mayaSession, w.threadId, mayaSession.boundary)
     expect(maya.members.map((m) => m.label)).toContain('Alex Rivera')
     expect(JSON.stringify(maya)).not.toMatch(/Maya Chen|Sam Okafor|playerId|userId/)
-    expect(maya.members.every((m) => /^[A-Za-z0-9_-]{22}$/.test(m.mention))).toBe(true)
-    await expect(openPicker(w.coach, w.threadId, 'new-session', boundary)).rejects.toMatchObject({ details: { reason: 'session_changed' } })
-    expect((await openPicker(w.maya, w.direct, key, boundary)).members).toEqual([])
+    expect(maya.members.every((m) => /^[A-Za-z0-9_-]{22}$/.test(m.mention!))).toBe(true)
+    await expect(openPicker(coachSession, w.threadId, chatBoundaryOf('new-session'))).rejects.toMatchObject({ details: { reason: 'session_changed' } })
+    expect((await openPicker(mayaSession, w.direct, mayaSession.boundary)).members).toEqual([])
   })
 
   it('wires the composer to structured send without using the read flag as a highlight', async () => {

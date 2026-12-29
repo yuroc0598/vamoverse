@@ -7,7 +7,6 @@ import httpx
 import pytest
 
 from app.core import clock, db
-from app.domains.events.service.signup_quote import current_signup_quote
 from tests import world
 from tests.api.people import on_the_phone
 from tests.stories.conftest import fresh_phone, keyed, onboard_coach, onboard_player, signup
@@ -336,19 +335,6 @@ async def test_signup_is_bound_to_the_quote(api: httpx.AsyncClient, database: db
         json={"entries": [{"playerId": noah_id, "optionId": option_id}], "photoConsent": True, "method": "card"},
     )
     assert old_app.status_code in (200, 201), old_app.text[:300]
-
-
-async def test_payments_signup_quote_shape(api: httpx.AsyncClient, database: db.Db) -> None:
-    _coach, _event_id, _option_id, _day, _noah_reg, leo_reg, _parent, kids = await _paid_two_kid_camp(api)
-    quote = await current_signup_quote(db.db, leo_reg)
-    assert quote is not None
-    assert (quote["registrationId"], quote["status"], quote["priceCents"], quote["amountCents"]) == (leo_reg, "confirmed", 15000, 0)
-    assert (quote["fullDaysBefore"], quote["latePct"]) == (7, 50)
-    assert quote["freeUntil"] is not None
-    assert len(quote["days"]) == 2
-    assert quote["children"] == [{"playerId": kids["leo"], "name": "Leo Kim"}]
-    assert quote["version"]
-    assert await current_signup_quote(db.db, "reg_missing") is None
 
 
 async def test_order_signup_checks_each_entry_version(api: httpx.AsyncClient, database: db.Db) -> None:

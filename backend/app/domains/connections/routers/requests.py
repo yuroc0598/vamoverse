@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Path, status
 
-from app.api.deps import CurrentUser, Database
+from app.api.deps import CurrentUser, Database, tracks
 from app.api.once import ONCE
 from app.api.route import ApiRoute
 from app.core.db import tx
@@ -27,14 +27,19 @@ async def list_connection_requests(db: Database, actor: CurrentUser) -> Requests
     return await conn.list_requests(db, actor)
 
 
-@router.post("", dependencies=[ONCE], status_code=status.HTTP_201_CREATED, summary="Ask someone to connect, with an optional note.")
+@router.post(
+    "",
+    dependencies=[ONCE, tracks("connection.requested", extra=lambda given: {"withNote": bool(given.get("note"))})],
+    status_code=status.HTTP_201_CREATED,
+    summary="Ask someone to connect, with an optional note.",
+)
 async def request_connection(db: Database, actor: CurrentUser, asked: RequestConnection) -> RequestResult:
     return await conn.request_connection(db, actor, asked.user_id, asked.note)
 
 
 @router.post(
     "/{requestId}/accept",
-    dependencies=[ONCE],
+    dependencies=[ONCE, tracks("connection.accepted")],
     status_code=status.HTTP_201_CREATED,
     summary="Accept a request: you are connected, and your 1:1 opens with one first line.",
 )
@@ -42,14 +47,19 @@ async def accept_connection(db: Database, actor: CurrentUser, request_id: Reques
     return await conn.accept_request(db, actor, request_id)
 
 
-@router.post("/{requestId}/decline", dependencies=[ONCE], status_code=status.HTTP_204_NO_CONTENT, summary="Decline a request. The other person is not told.")
+@router.post(
+    "/{requestId}/decline",
+    dependencies=[ONCE, tracks("connection.declined")],
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Decline a request. The other person is not told.",
+)
 async def decline_connection(db: Database, actor: CurrentUser, request_id: RequestId) -> None:
     await conn.decline_request(db, actor, request_id)
 
 
 @router.post(
     "/{requestId}/block",
-    dependencies=[ONCE],
+    dependencies=[ONCE, tracks("connection.blocked")],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Block the person who sent you a request: the request is declined and neither of you can find or message the other.",
 )
@@ -62,7 +72,7 @@ async def block_connection(db: Database, actor: CurrentUser, request_id: Request
 
 @router.post(
     "/{requestId}/report",
-    dependencies=[ONCE],
+    dependencies=[ONCE, tracks("connection.reported")],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Report the person who sent you a request. We save the report, decline the request and block them.",
 )

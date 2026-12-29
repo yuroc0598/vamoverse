@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { LEGAL_PRIVACY, LEGAL_TERMS, legalText } from '@/lib/legal-text'
+import { LEGAL_PRIVACY, LEGAL_TERMS } from '@/lib/legal-text'
+
+const legalText = (doc: typeof LEGAL_TERMS) => doc.blocks.map((b) => ('h' in b ? b.h : 'p' in b ? b.p : 'eff' in b ? b.eff : b.li)).join('\n')
 
 describe('shared legal text (locked with iOS)', () => {
   it('pins the full Terms and Privacy word for word', () => {

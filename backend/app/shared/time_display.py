@@ -5,8 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from app.core import clock
-from app.shared.time_base import add_days, ambiguous_offset_text, parse, try_parse, zone_info, zoned_parts
+from app.shared.time_base import ambiguous_offset_text, parse, try_parse, zone_info, zoned_parts
 
 
 def _date_text(at: datetime, weekday: str | None, year: str | None, month: str | None, day: str | None) -> str:
@@ -60,11 +59,6 @@ def format_date_time(instant: datetime | str, time_zone: str, options: Mapping[s
 def format_time(instant: datetime | str, time_zone: str) -> str:
     zoned = parse(instant).astimezone(zone_info(time_zone))
     return _compose(zoned, DateParts(hour="numeric", minute="2-digit"))
-
-
-def format_day_heading(instant: datetime | str, time_zone: str) -> str:
-    zoned = parse(instant).astimezone(zone_info(time_zone))
-    return _compose(zoned, DateParts(weekday="long", month="long", day="numeric"))
 
 
 def format_session_range(starts_at: datetime | str, ends_at: datetime | str, time_zone: str) -> str:
@@ -140,18 +134,6 @@ def dates_list(dates: list[datetime | str], time_zone: str) -> str:
         parts.append(str(zoned.day) if current == last else current + " " + str(zoned.day))
         last = current
     return ", ".join(parts)
-
-
-def chat_time(instant: datetime | str, time_zone: str, now: datetime | None = None) -> str:
-    at = parse(instant)
-    moment = now if now is not None else clock.now()
-    day = zoned_parts(at, time_zone)["date"]
-    current = zoned_parts(moment, time_zone)["date"]
-    if day == current:
-        return format_date_time(at, time_zone, {"weekday": None, "month": None, "day": None})
-    if day > add_days(current, -7):
-        return format_date_time(at, time_zone, {"month": None, "day": None})
-    return format_date_time(at, time_zone, {"weekday": None, "hour": None, "minute": None})
 
 
 SHORT_WEEKDAYS = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")

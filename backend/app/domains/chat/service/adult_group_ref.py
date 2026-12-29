@@ -1,14 +1,10 @@
 import base64
 import hashlib
 import hmac
-import re
-from typing import Any
 
 from app.core import settings
 
 REF_LENGTH = 22
-
-MEMBER_REF_FORMAT: Any = re.compile(r"\A[A-Za-z0-9_-]{22}\Z", re.ASCII)
 
 
 def member_ref(conversation_id: str, viewer_user_id: str, member_user_id: str) -> str:

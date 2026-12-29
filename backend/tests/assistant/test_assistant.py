@@ -1,11 +1,8 @@
 import pytest
 
-from app.commands.load import load_commands
 from app.core.errors import AppError
 from app.domains.assistant.service import assistant as service
 from app.domains.assistant.service.model import model_client, set_model_client
-
-load_commands()
 
 
 def test_model_client_unavailable_without_key(monkeypatch: pytest.MonkeyPatch) -> None:

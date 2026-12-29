@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import math
-import re
 from datetime import UTC, datetime
 
 from app.core import clock
-from app.shared.time_base import add_days, ambiguous_offset_text, gmt_offset_text, offset_ms, utc_date, utc_ms, zone_info, zoned_parts
-from app.shared.time_display import chat_time, dates_list, format_date_time, format_day_heading, format_occurrence, format_session_range, format_time
+from app.shared.time_base import add_days, ambiguous_offset_text, offset_ms, utc_date, utc_ms, zone_info, zoned_parts
+from app.shared.time_display import dates_list, format_date_time, format_occurrence, format_session_range, format_time
 from app.shared.wording import DEFAULT_TIME_ZONE, TIMEZONE_GENERIC_NAMES
 
 
@@ -33,27 +32,9 @@ def range_bounds(from_: str, to: str, time_zone: str) -> tuple[datetime, datetim
     return clock.to_ms(zoned_to_utc(from_, "00:00", time_zone)), clock.to_ms(zoned_to_utc(add_days(to, 1), "00:00", time_zone))
 
 
-def later_date(date: str | None, earliest: str) -> str | None:
-    if date is None or not isinstance(date, str):
-        return None
-    match = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", date)
-    if not match:
-        return None
-    month, day = int(match.group(2)), int(match.group(3))
-    if month < 1 or month > 12 or day < 1 or day > 31:
-        return None
-    return date if date > earliest else None
-
-
 def weekday_of(date: str) -> int:
     year, month, day = (int(v) for v in date.split("-"))
     return (utc_date(year, month - 1, day).weekday() + 1) % 7
-
-
-def now_minutes_in(time_zone: str, now: datetime | None = None) -> int:
-    at = now if now is not None else clock.now()
-    hour, minute = zoned_parts(at, time_zone)["time"].split(":")
-    return int(hour) * 60 + int(minute)
 
 
 def today_in(time_zone: str, now: datetime | None = None) -> str:
@@ -127,19 +108,14 @@ __all__ = [
     "add_days",
     "add_minutes_to_time",
     "ambiguous_offset_text",
-    "chat_time",
     "dates_list",
     "days_from_today",
     "default_camp_week",
     "format_date_time",
-    "format_day_heading",
     "format_occurrence",
     "format_session_range",
     "format_time",
-    "gmt_offset_text",
     "is_valid_time_zone",
-    "later_date",
-    "now_minutes_in",
     "range_bounds",
     "time_zone_text",
     "today_in",

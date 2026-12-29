@@ -1,13 +1,12 @@
+import { createEvent, publishEvent, getHostedEvent, registerForEvent, cancelEventDay, getRegistration } from '@/api/sdk.gen'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { daysFromToday } from '@/lib/time'
-import type { ProviderActor } from '@/server/commands/define'
-import type { Actor } from '@/server/modules/users/accounts'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { daysFromToday } from '../helpers/days'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeUser } from '../helpers/factories'
+import { makeProvider, makeUser, type Actor, type ProviderActor } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ cookies: new Map<string, string>() }))
@@ -34,16 +33,16 @@ beforeEach(async () => {
 
 async function open(eventId: string, query: Record<string, string> = {}, who: Actor | null = null) {
   request.cookies.clear()
-  if (who) request.cookies.set(webCookieName(), (await createSession(db, who.userId, 'web')).token)
+  if (who) request.cookies.set(webCookieName(), (await webSession(who.userId)).cookie)
   const html = renderToStaticMarkup(await EventPage({ params: Promise.resolve({ id: eventId }), searchParams: Promise.resolve(query) }))
   const link = html.match(/<a[^>]*href="\/login\?next=([^"]*)"[^>]*>([^<]*)<\/a>/)
   return { html, signIn: link && [link[2], decodeURIComponent(link[1])] }
 }
 
-async function published(coach: ProviderActor, event: Record<string, unknown>) {
-  const made = await as(coach)('events.create', { audience: 'adults', methods: [], capacity: 10, refund: { fullRefundDaysBefore: 7, lateRefundPct: 0 }, ...event } as never)
-  await as(coach)('events.publish', { eventId: made.event.id })
-  return as(coach)('events.get', { eventId: made.event.id })
+async function published(coach: ProviderActor, event: Partial<Parameters<typeof createEvent>[0]['body']> & { title: string }) {
+  const made = await as(coach)(createEvent, { body: { locationName: 'Rally Park', audience: 'adults', methods: [], capacity: 10, refund: { fullRefundDaysBefore: 7, lateRefundPct: 0 }, ...event } })
+  await as(coach)(publishEvent, { path: { eventId: made.event.id } })
+  return as(coach)(getHostedEvent, { path: { eventId: made.event.id } })
 }
 
 const camp = (coach: ProviderActor, capacity = 10) => published(coach, {
@@ -52,10 +51,10 @@ const camp = (coach: ProviderActor, capacity = 10) => published(coach, {
 })
 
 const enter = (player: Actor, event: Awaited<ReturnType<typeof camp>>) =>
-  as(player)('events.register', { eventId: event.event.id, optionId: event.options[0].id, playerId: player.playerId, photoConsent: true } as never)
+  as(player)(registerForEvent, { path: { eventId: event.event.id }, body: { optionId: event.options[0].id, playerId: player.playerId, photoConsent: true } })
 
 async function cancelEveryDay(coach: ProviderActor, event: Awaited<ReturnType<typeof camp>>) {
-  for (const day of event.days) await as(coach)('events.cancelDay', { eventId: event.event.id, dayId: day.id })
+  for (const day of event.days) await as(coach)(cancelEventDay, { path: { eventId: event.event.id, dayId: day.id }, body: { reasonKey: 'weather' } })
 }
 
 describe('a visitor who isn’t signed in', () => {
@@ -95,7 +94,7 @@ describe('a partner’s link', () => {
       options: [{ label: 'Open doubles', priceCents: 0, capacity: 16, division: { format: 'doubles', gender: 'open', ageMin: null, ageMax: null, level: null } }],
     })
     const { registration } = await enter(ann, event)
-    const partner = new URL((await as(ann)('events.registration', { registrationId: registration.id })).partnerLink!).searchParams.get('partner')!
+    const partner = new URL((await as(ann)(getRegistration, { path: { registrationId: registration.id } })).partnerLink!).searchParams.get('partner')!
     const before = await open(event.event.id, { partner })
     expect(before.html).toContain('Register below and you’ll be paired.')
     expect(before.signIn).toEqual(['Register', `/e/${event.event.id}?partner=${partner}`])

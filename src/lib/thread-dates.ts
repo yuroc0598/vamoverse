@@ -1,15 +1,5 @@
 import { zonedParts } from '@/lib/time'
 
-// Build 83 (F): date-specific chats. Mirrors the server ThreadDate shape
-// (messages.threadDates); the UI degrades to no date rows until the backend
-// bank lands, and any failed read renders nothing.
-export interface ThreadDate {
-  date: string; sessionId: string | null; dayId: string | null; threadId: string | null
-  // HOLD-83: time + preview render when the route provides them (Dev
-  // extension); rows fall back to date-only until then.
-  startsAt?: string | null; endsAt?: string | null; timezone?: string | null; preview?: string | null
-}
-
 const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export const isCivilDate = (value: string | null | undefined): value is string =>

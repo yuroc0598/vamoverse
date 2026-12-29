@@ -23,10 +23,6 @@ export function resolveOpenRole(offersCoaching: boolean, offersHitting: boolean)
   return null
 }
 
-export function kindTitle(role: OpenRole | null): string {
-  return role === 'hitting' ? 'Paid hitting' : 'Private lesson'
-}
-
 function parseDay(date: string): { y: number; m: number; d: number } | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
   if (!match) return null

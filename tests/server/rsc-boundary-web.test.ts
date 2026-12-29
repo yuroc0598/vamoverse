@@ -2,9 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'fs'
 import { join } from 'path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
 
@@ -97,8 +96,8 @@ async function crossings(node: unknown): Promise<string[]> {
 }
 
 async function tree(userId: string, component: unknown, searchParams: Record<string, string> = {}): Promise<unknown> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return (component as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve(searchParams) })
 }
 
@@ -157,8 +156,8 @@ describe('what a Server Component hands a Client Component must be serializable'
     expect(index).toEqual([])
     const texts: Record<string, unknown>[] = []
     for (const field of ['name', 'username', 'city', 'email']) {
-      const s = await createSession(db, maya.userId, 'web')
-      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const s = await webSession(maya.userId)
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
       const element = await (leafPage as (p: unknown) => Promise<unknown>)({ params: Promise.resolve({ field }), searchParams: Promise.resolve({}) })
       texts.push(...(await clientElements(element)).filter((el) => nameOf(el) === 'AutosaveText').map((el) => el.props))
     }

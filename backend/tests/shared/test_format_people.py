@@ -11,7 +11,6 @@ CALLS = {
     "notPaidTodo": app.shared.format_people.not_paid_todo,
     "upcomingText": app.shared.format_people.upcoming_text,
     "toldWho": app.shared.format_people.told_who,
-    "threadDetailsLabel": app.shared.format_people.thread_details_label,
 }
 
 

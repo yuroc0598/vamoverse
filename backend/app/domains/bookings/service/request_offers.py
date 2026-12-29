@@ -12,7 +12,7 @@ from app.domains.bookings.service import request_cards as cards
 from app.domains.bookings.service import request_versions as versions
 from app.domains.bookings.service import requests as requests_svc
 from app.domains.bookings.service.allocation import promote_waitlist
-from app.domains.bookings.service.records import as_dt, get_booking, lock_booking, lock_session, notify_booker
+from app.domains.bookings.service.records import as_dt, get_booking, lock_session, notify_booker
 from app.domains.bookings.service.settling import close_card_pages
 from app.domains.payments.service.core import expire_checkouts
 from app.domains.schedule.service.sessions import require_session
@@ -24,35 +24,8 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from app.domains.accounts.types import Actor
-    from app.domains.bookings.types import Booking, LimitSave, TakeOfferNext, WaitPlace
+    from app.domains.bookings.types import LimitSave, TakeOfferNext, WaitPlace
     from app.domains.schedule.types import SessionView
-
-
-async def offer_money_quote(t: Db, payment_id: str):
-    from app.domains.payments.service.quotes import MoneyQuoteInputs
-    from app.shared.fees import processing_fee_cents
-
-    payment = await maybe_one(t, repo.PAYMENT_BOOKING, [payment_id])
-    if payment is None or not payment["bookingId"]:
-        return None
-    locked = await lock_booking(t, payment["bookingId"])
-    session: SessionView = locked["session"]
-    booking: Booking = locked["booking"]
-    if booking["status"] != "offered":
-        return None
-    if session["status"] != "scheduled" or session["started"]:
-        return None
-    if booking["offerExpiresAt"] is None or clock.ms(as_dt(booking["offerExpiresAt"])) <= clock.ms(clock.business_now()):
-        return None
-    window = session["cancelWindowHours"] if session["cancelWindowHours"] is not None else 0
-    free_until = clock.from_ms(clock.ms(as_dt(session["startsAt"])) - window * 3_600_000)
-    quote: MoneyQuoteInputs = {
-        "totalCents": booking["priceCents"] + processing_fee_cents(booking["priceCents"]),
-        "refundCents": 0,
-        "terms": f"freeCancelUntil={versions.iso(free_until)};windowHours={window}",
-        "deadlineMs": clock.ms(as_dt(booking["offerExpiresAt"])),
-    }
-    return quote
 
 
 async def supersede_class_request_on_invite(t: Db, session_id: str, player_id: str | None) -> str | None:
@@ -244,27 +217,3 @@ async def validate_pick_time(t: Db, provider_id: str, starts_at: datetime | str,
                 ),
                 {"reason": "clash", "other": {"title": other["title"], "startsAt": versions.iso(other["startsAt"]), "endsAt": versions.iso(other["endsAt"])}},
             )
-
-
-async def find_line_state(t: Db, session_id: str, player_id: str) -> dict[str, Any]:
-    from app.domains.bookings.repo.status import OPEN_STATUSES
-
-    row = await maybe_one(t, repo.FIND_STATE, [session_id, player_id, list(OPEN_STATUSES)])
-    if row is None:
-        return {"state": "open", "position": None, "heldUntil": None}
-    status = row["status"]
-    if status in ("confirmed", "attended", "no_show"):
-        return {"state": "booked", "position": None, "heldUntil": None}
-    if status in ("invited", "offered"):
-        live = row["offerExpiresAt"] is not None and clock.ms(as_dt(row["offerExpiresAt"])) > clock.ms(clock.business_now())
-        if not live:
-            return {"state": "open", "position": None, "heldUntil": None}
-        return {"state": status, "position": None, "heldUntil": versions.iso(row["offerExpiresAt"])}
-    if status == "waitlisted":
-        return {"state": "waiting", "position": await cards.wait_position(t, session_id, row["id"]), "heldUntil": None}
-    if status == "requested":
-        return {"state": "asked", "position": None, "heldUntil": None}
-    if status == "held":
-        live = row["holdExpiresAt"] is not None and clock.ms(as_dt(row["holdExpiresAt"])) > clock.ms(clock.business_now())
-        return {"state": "held" if live else "open", "position": None, "heldUntil": versions.iso(row["holdExpiresAt"]) if live else None}
-    return {"state": "open", "position": None, "heldUntil": None}

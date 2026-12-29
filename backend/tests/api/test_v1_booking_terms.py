@@ -5,8 +5,8 @@ import httpx
 
 from app.core import db, ids
 from app.domains.bookings.repo import queries as booking_queries
-from app.domains.bookings.repo import todo_fields as todo_repo
 from app.domains.bookings.repo.move_requests import BOOKING_RULES_MANY
+from app.domains.bookings.repo.owed import pay_deadline_sql
 from app.domains.bookings.service.booking_rule import booking_rule
 from app.domains.bookings.service.cancel_quote import build_cancel_quote
 from app.domains.bookings.service.records import get_booking
@@ -15,6 +15,11 @@ from tests import world
 from tests.api.people import on_the_phone
 
 BACKFILL = Path(__file__).resolve().parent.parent.parent.parent / "db" / "migrations" / "0250_booking_terms_backfill.sql"
+
+DUE_AT = (
+    f'SELECT {pay_deadline_sql("make_interval(hours => COALESCE(b.cancel_window_hours, pr.cancel_window_hours))")} AS "dueAt"'
+    " FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers pr ON pr.id = b.provider_id WHERE b.id = $1"
+)
 
 
 async def _old_booking() -> tuple[dict[str, object], dict[str, object], str, str]:
@@ -41,7 +46,7 @@ async def test_old_booking_keeps_migrate_time_terms(api: httpx.AsyncClient) -> N
     booking = await get_booking(db.db, bid)
     assert booking is not None
     session = await require_session(db.db, session_id)
-    [todo] = await db.db.query(todo_repo.BOOKING_FACTS, [[bid]])
+    [todo] = await db.db.query(DUE_AT, [bid])
     assert todo["dueAt"] == session["startsAt"] - timedelta(hours=24)
     [planned] = await db.db.query(booking_queries.PLANNED_CARD, [bid, person["userId"]])
     assert planned["windowHours"] == 24

@@ -4,7 +4,6 @@ from uuid import uuid4
 import httpx
 
 from app.core import db
-from app.domains.connections.service.connections import block_request, request_connection
 from app.domains.packages.schemas import NewPackage
 from app.domains.packages.service import packages as packages_svc
 from tests import world
@@ -111,8 +110,7 @@ async def test_coach_adds_players(api: httpx.AsyncClient) -> None:
     [row] = await db.db.query("SELECT player_id, booked_by_user_id FROM bookings WHERE session_id = $1 AND player_id = $2", [target, junior_id])
     assert row["booked_by_user_id"] == parent["userId"]
     blocked = await world.player("Blake Blocked")
-    asked = await request_connection(db.db, blocked, teacher["userId"], None)
-    await block_request(db.db, teacher, asked["requestId"], None)
+    await world.block(teacher, blocked)
     shut = await api.post("/v1/bookings", headers=_new(await on_the_phone(blocked)), json={"sessionId": await _session_id(first["offering"]["id"])})
     assert refusal(shut) == (403, "forbidden", "blocked_pair"), shut.text[:200]
     refused = await api.post(f"/v1/coach/sessions/{target}/players", headers=_new(coach), json={"playerId": await _player_id(blocked["userId"])})
@@ -152,8 +150,7 @@ async def test_coach_invites_players(api: httpx.AsyncClient) -> None:
     kid = await api.post(f"/v1/coach/sessions/{target}/invites", headers=_new(coach), json={"playerId": junior_id})
     assert kid.status_code == 201, kid.text[:200]
     blocked = await world.player("Blake Blocked")
-    asked = await request_connection(db.db, blocked, teacher["userId"], None)
-    await block_request(db.db, teacher, asked["requestId"], None)
+    await world.block(teacher, blocked)
     shut = await api.post("/v1/bookings", headers=_new(await on_the_phone(blocked)), json={"sessionId": await _session_id(first["offering"]["id"])})
     assert refusal(shut) == (403, "forbidden", "blocked_pair"), shut.text[:200]
     refused = await api.post(f"/v1/coach/sessions/{target}/invites", headers=_new(coach), json={"playerId": await _player_id(blocked["userId"])})

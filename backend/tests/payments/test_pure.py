@@ -21,8 +21,6 @@ from app.domains.payments.service.message_ref import (
 )
 from app.domains.payments.service.month import (
     money_totals,
-    month_of,
-    previous_month_of,
 )
 from app.domains.payments.service.order_status import group_status_of
 from app.domains.payments.service.order_status_logic import order_status_label
@@ -216,12 +214,6 @@ def test_occurrence_date():
         occurrence_date({"startsAt": None, "timezone": None, "firstDay": None}, datetime(2026, 12, 22, 18, 0, tzinfo=UTC), "America/Los_Angeles")
         == "Tue, Dec 22"
     )
-
-
-def test_month_helpers():
-    assert month_of("2026-12-22") == "2026-12"
-    assert previous_month_of("2026-01") == "2025-12"
-    assert previous_month_of("2026-12") == "2026-11"
 
 
 def test_money_totals():

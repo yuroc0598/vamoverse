@@ -154,7 +154,7 @@ async def test_full_past_cancelled_archived_hide_how_to_pay(api: httpx.AsyncClie
     await db.db.query("UPDATE sessions SET starts_at = now() - interval '2 hours' WHERE id = $1", [sid])
     assert (await api.get(f"/v1/sessions/{sid}", headers=headers)).json()["howToPay"] is None
     await db.db.query(
-        "UPDATE sessions SET starts_at = now() + interval '2 days', ends_at = now() + interval '49 hours', status = 'cancelled' WHERE id = $1", [sid]
+        "UPDATE sessions SET starts_at = now() + interval '2 days', ends_at = now() + interval '2 days 1 hour', status = 'cancelled' WHERE id = $1", [sid]
     )
     assert (await api.get(f"/v1/sessions/{sid}", headers=headers)).json()["howToPay"] is None
     await db.db.query("UPDATE sessions SET status = 'scheduled' WHERE id = $1", [sid])

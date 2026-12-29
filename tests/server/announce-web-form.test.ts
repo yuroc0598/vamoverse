@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { createSession, sessionForToken } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webCookieName } from '@/web/cookies'
+import { pageFetch, webSession } from '../helpers/web'
+
+import { db } from '../helpers/db'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', process.env.API_URL ?? 'http://127.0.0.1:1')
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, startThread, muteThread } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers(), after: vi.fn() }))
@@ -32,7 +33,6 @@ const { AnnounceForm } = await import('@/app/(app)/messages/[id]/info/announce/a
 const { send } = await import('@/lib/client/actions')
 const { announce } = await import('@/api/sdk.gen')
 const { ApiError } = await import('@/lib/api')
-const liveFetch = globalThis.fetch
 
 
 beforeEach(async () => {
@@ -49,30 +49,14 @@ async function world() {
     title: '3.5 Doubles Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
-  for (const who of [maya, sam]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
+  for (const who of [maya, sam]) await as(who)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  const { threadId } = await as(coach)(startThread, { body: { sessionId: series.sessionIds[0] } })
   return { coach, maya, sam, rae, threadId }
-}
-
-async function webSession(userId: string) {
-  const { token } = await createSession(db, userId, 'web')
-  const found = (await sessionForToken(db, token))!
-  return { cookie: token, boundary: chatBoundaryOf(found.id) }
 }
 
 function browser(cookie: string) {
   request.headers = new Headers({ host: 'localhost:3000', origin: 'http://localhost:3000', cookie: `${webCookieName()}=${cookie}` })
-  vi.stubGlobal('fetch', async (input: unknown, init?: { body?: unknown }) => {
-    const req = input instanceof Request ? input : new Request(String(input), init as never)
-    const url = new URL(req.url, 'http://localhost:3000')
-    const sent = new Headers(req.headers)
-    sent.set('cookie', `${webCookieName()}=${cookie}`)
-    sent.set('host', 'localhost:3000')
-    sent.set('sec-fetch-site', 'same-origin')
-    return liveFetch(`${process.env.API_URL}${url.pathname}${url.search}`, {
-      method: req.method, headers: sent, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.text(),
-    })
-  })
+  vi.stubGlobal('fetch', pageFetch(`${webCookieName()}=${cookie}`))
 }
 function findForm(node: ReactNode): ReactElement<{ threadId: string; chatBoundary: string | null }> | null {
   if (!node || typeof node !== 'object') return null
@@ -100,7 +84,7 @@ const writes = async (threadId: string) => ({
 describe('the Web Announce form', () => {
   it('posts once, pins once and notifies per policy for the signed-in coach with the bound Web session', async () => {
     const w = await world()
-    await as(w.sam)('messages.mute', { threadId: w.threadId, muted: true })
+    await as(w.sam)(muteThread, { path: { threadId: w.threadId }, body: { muted: true } })
     const coachSession = await webSession(w.coach.userId)
     const props = await openAnnounce(coachSession.cookie, w.threadId)
     expect(props.chatBoundary).toBe(coachSession.boundary)

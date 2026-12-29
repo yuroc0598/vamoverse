@@ -7,7 +7,6 @@ MESSAGE_IN_THREAD = (
     "       FROM messages m WHERE m.id = $1 AND m.conversation_id = $2"
 )
 
-QUOTE_CANDIDATE = "SELECT id, kind, deleted_at FROM messages WHERE id = $1 AND conversation_id = $2"
 
 UPDATE_BODY = "UPDATE messages SET body = $3, edited_at = now() WHERE id = $1 AND conversation_id = $2"
 

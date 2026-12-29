@@ -39,17 +39,17 @@ export async function startStack({ port, dbPort, logDir, warm = [] }: Options): 
 
   try {
     const env = { ...process.env, ...NOBODY_OUTSIDE, DATABASE_URL: databaseUrl, PG_POOL_MAX: '1', LOG_SINK: 'off' }
-    const runScript = (script: string) => new Promise<void>((done, fail) => {
-      const child = spawn('npx', ['tsx', script], { cwd: ROOT, env, stdio: ['ignore', setupLog, setupLog] })
-      child.on('exit', (code) => (code === 0 ? done() : fail(new Error(`${script} failed (see ${relative(ROOT, logDir)}/setup.log)`))))
+    const runBackend = (args: string[]) => new Promise<void>((done, fail) => {
+      const child = spawn('backend/run.sh', args, { cwd: ROOT, env, stdio: ['ignore', setupLog, setupLog] })
+      child.on('exit', (code) => (code === 0 ? done() : fail(new Error(`backend/run.sh ${args.join(' ')} failed (see ${relative(ROOT, logDir)}/setup.log)`))))
     })
 
     const db = await PGlite.create()
     const server = new PGLiteSocketServer({ db, port: dbPort, host: '127.0.0.1', maxConnections: 20 })
     await server.start()
     stops.push(async () => { await server.stop(); await db.close() })
-    await runScript('scripts/migrate.ts')
-    await runScript('scripts/seed.ts')
+    await runBackend(['migrate'])
+    await runBackend(['seed'])
 
     for (const file of ['next-env.d.ts']) {
       const path = join(ROOT, file)
@@ -77,7 +77,7 @@ export async function startStack({ port, dbPort, logDir, warm = [] }: Options): 
     for (const path of warm) await fetch(baseUrl + path, { redirect: 'manual' }).catch(() => undefined)
     const warmUntil = Date.now() + 120_000
     while (Date.now() < warmUntil) {
-      const status = await fetch(`${baseUrl}/api/commands/account.me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+      const status = await fetch(`${baseUrl}/v1/auth/session`, { redirect: 'manual' })
         .then((r) => r.status, () => 0)
       if (status !== 0 && status !== 404) break
       await new Promise((resolve) => setTimeout(resolve, 1000))

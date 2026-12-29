@@ -20,7 +20,6 @@ TrimmedBody = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 Mentions = Annotated[list[str], max_items(20)]
 PayMethod = Literal["card", "venmo", "zelle", "cash"]
 RequestId = Annotated[str, min_length(8), max_length(64)]
-PlayerId = Annotated[str, min_length(1), max_length(128)]
 
 
 class Lessons(Body):

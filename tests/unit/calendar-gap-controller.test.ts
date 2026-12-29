@@ -14,7 +14,8 @@ type Call = { name: string; body: Record<string, unknown>; settle: (r: GapRespon
 function rig(initial: GapSnapshot = start, boundary: string | null = 'b1') {
   const calls: Call[] = []
   const views: GapView[] = []
-  const controller = new GapController(initial, TODAY, boundary, (name, body) => new Promise((resolve) => { calls.push({ name, body: body as Record<string, unknown>, settle: resolve }) }), (v) => views.push(v))
+  const asked = (name: string) => (wish: object) => new Promise<GapResponse | null>((settle) => { calls.push({ name, body: { ...wish }, settle }) })
+  const controller = new GapController(initial, TODAY, boundary, { save: asked('save'), read: asked('read') }, (v) => views.push(v))
   const flush = () => new Promise<void>((r) => setTimeout(r, 0))
   return { controller, calls, views, flush }
 }
@@ -25,7 +26,7 @@ describe('the Time between lessons controller', () => {
     const run = controller.choose(15)
     await flush()
     expect(calls).toHaveLength(1)
-    expect(calls[0].name).toBe('availability.setGap')
+    expect(calls[0].name).toBe('save')
     expect(calls[0].body).toEqual({ gapMinutes: 15, revision: 4, range: { from: TODAY, to: TODAY }, chatBoundary: 'b1' })
     expect(controller.state).toMatchObject({ phase: 'saving', note: null, snapshot: start })
     calls[0].settle(saved(15, 5))
@@ -40,7 +41,7 @@ describe('the Time between lessons controller', () => {
     const third = controller.choose(15)
     await flush()
     await controller.choose(30)
-    expect(calls.filter((c) => c.name === 'availability.setGap')).toHaveLength(1)
+    expect(calls.filter((c) => c.name === 'save')).toHaveLength(1)
     calls[0].settle(saved(15, 5))
     await Promise.all([first, second, third])
     expect(calls).toHaveLength(1)
@@ -92,7 +93,7 @@ describe('the Time between lessons controller', () => {
     await flush()
     calls[0].settle(answer as GapResponse | null)
     await flush()
-    expect(calls.map((c) => c.name)).toEqual(['availability.setGap', 'availability.days'])
+    expect(calls.map((c) => c.name)).toEqual(['save', 'read'])
     expect(calls[1].body).toEqual({ from: TODAY, to: TODAY, chatBoundary: 'b1' })
     expect(controller.state).toMatchObject({ phase: 'checking' })
     calls[1].settle(days(30, 6))
@@ -117,7 +118,7 @@ describe('the Time between lessons controller', () => {
     const check = controller.check()
     const again = controller.check()
     await flush()
-    expect(calls.map((c) => c.name)).toEqual(['availability.setGap', 'availability.days', 'availability.days'])
+    expect(calls.map((c) => c.name)).toEqual(['save', 'read', 'read'])
     calls[2].settle(days(15, 7))
     await Promise.all([check, again])
     expect(controller.state).toMatchObject({ phase: 'idle', snapshot: { gapMinutes: 15, revision: 7 } })
@@ -176,7 +177,7 @@ describe('the Time between lessons controller', () => {
     await flush()
     calls[0].settle(null)
     await flush()
-    expect(calls[1]).toMatchObject({ name: 'availability.days', body: { chatBoundary: 'b1' } })
+    expect(calls[1]).toMatchObject({ name: 'read', body: { chatBoundary: 'b1' } })
     calls[1].settle(fail(401, { reason: 'session_changed' }, 'Please sign in again.'))
     await run
     expect(controller.state).toMatchObject({ phase: 'denied', snapshot: start })
@@ -220,7 +221,7 @@ describe('the Time between lessons controller', () => {
     expect(controller.state).toMatchObject({ phase: 'unconfirmed', snapshot: start })
 
     const views: GapView[] = []
-    const boom = new GapController(start, TODAY, 'b1', () => Promise.reject(new Error('boom')), (v) => views.push(v))
+    const boom = new GapController(start, TODAY, 'b1', { save: () => Promise.reject(new Error('boom')), read: () => Promise.reject(new Error('boom')) }, (v) => views.push(v))
     await boom.choose(15)
     expect(boom.state).toMatchObject({ phase: 'unconfirmed', snapshot: start })
     expect(JSON.stringify(views)).not.toContain('Saved')

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import uuid4
 
 import httpx
@@ -10,8 +10,9 @@ from app.domains.calendar.service.pending import place_at
 from tests import world
 from tests.api.people import on_the_phone
 
-TUE_4PM_PT = "2026-12-02T00:00:00+00:00"
-TUE_530PM_PT = "2026-12-02T01:30:00+00:00"
+FIRST, SECOND = (date(world.current_year(), 12, day) for day in (1, 2))
+FOUR_PM_PT = f"{SECOND}T00:00:00+00:00"
+HALF_PAST_FIVE_PT = f"{SECOND}T01:30:00+00:00"
 
 
 async def _booked_lesson(provider_tz: str | None = None) -> dict:
@@ -23,7 +24,7 @@ async def _booked_lesson(provider_tz: str | None = None) -> dict:
     lesson = await world.lesson(teacher, kind="private", capacity=1, priceCents=4000, methods=["cash"], audience="adults")
     [session] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id", [lesson["offering"]["id"]])
     await booking_svc.book(db.db, parent, NewBooking.model_validate({"sessionId": session["id"], "playerIds": [me["id"]], "method": "cash"}), uuid4().hex)
-    await db.db.query("UPDATE sessions SET starts_at = $1, ends_at = $2 WHERE id = $3", [TUE_4PM_PT, TUE_530PM_PT, session["id"]])
+    await db.db.query("UPDATE sessions SET starts_at = $1, ends_at = $2 WHERE id = $3", [FOUR_PM_PT, HALF_PAST_FIVE_PT, session["id"]])
     return {"teacher": teacher, "parent": parent, "sessionId": session["id"]}
 
 
@@ -36,39 +37,39 @@ async def _items(api: httpx.AsyncClient, headers: dict[str, str], day: str, tz: 
 async def test_same_zone_has_no_note(api: httpx.AsyncClient) -> None:
     home = await _booked_lesson()
     mine = await on_the_phone(home["parent"])
-    [item] = await _items(api, mine, "2026-12-01", "America/Los_Angeles")
+    [item] = await _items(api, mine, str(FIRST), "America/Los_Angeles")
     assert item["zoneNote"] is None
-    assert (item["date"], item["timeText"]) == ("2026-12-01", "4:00 – 5:30 PM")
+    assert (item["date"], item["timeText"]) == (str(FIRST), "4:00 – 5:30 PM")
 
 
 async def test_new_york_sees_home_time_in_note(api: httpx.AsyncClient) -> None:
     home = await _booked_lesson()
     mine = await on_the_phone(home["parent"])
-    [item] = await _items(api, mine, "2026-12-01", "America/New_York")
-    assert (item["date"], item["timeText"]) == ("2026-12-01", "7:00 – 8:30 PM")
+    [item] = await _items(api, mine, str(FIRST), "America/New_York")
+    assert (item["date"], item["timeText"]) == (str(FIRST), "7:00 – 8:30 PM")
     assert item["zoneNote"] == "4–5:30 PM Pacific Time"
 
 
 async def test_tokyo_note_carries_home_day(api: httpx.AsyncClient) -> None:
     home = await _booked_lesson()
     mine = await on_the_phone(home["parent"])
-    [item] = await _items(api, mine, "2026-12-02", "Asia/Tokyo")
-    assert (item["date"], item["timeText"]) == ("2026-12-02", "9:00 – 10:30 AM")
-    assert item["zoneNote"] == "Tue, Dec 1 · 4–5:30 PM Pacific Time"
+    [item] = await _items(api, mine, str(SECOND), "Asia/Tokyo")
+    assert (item["date"], item["timeText"]) == (str(SECOND), "9:00 – 10:30 AM")
+    assert item["zoneNote"] == f"{FIRST:%a}, Dec 1 · 4–5:30 PM Pacific Time"
 
 
 async def test_tokyo_lesson_seen_from_home_carries_tokyo_day(api: httpx.AsyncClient) -> None:
     home = await _booked_lesson("Asia/Tokyo")
     mine = await on_the_phone(home["parent"])
-    [item] = await _items(api, mine, "2026-12-01", "America/Los_Angeles")
-    assert (item["date"], item["timeText"]) == ("2026-12-01", "4:00 – 5:30 PM")
-    assert item["zoneNote"] == "Wed, Dec 2 · 9–10:30 AM Japan Standard Time"
+    [item] = await _items(api, mine, str(FIRST), "America/Los_Angeles")
+    assert (item["date"], item["timeText"]) == (str(FIRST), "4:00 – 5:30 PM")
+    assert item["zoneNote"] == f"{SECOND:%a}, Dec 2 · 9–10:30 AM Japan Standard Time"
 
 
 async def test_coach_calendar_names_home_time(api: httpx.AsyncClient) -> None:
     home = await _booked_lesson()
     coach = await on_the_phone(home["teacher"])
-    [item] = await _items(api, coach, "2026-12-01", "America/New_York")
+    [item] = await _items(api, coach, str(FIRST), "America/New_York")
     assert item["zoneNote"] == "4–5:30 PM Pacific Time"
 
 
@@ -77,7 +78,7 @@ async def _placed_event_day(event_id: str) -> None:
         "DELETE FROM event_days WHERE event_id = $1 AND id NOT IN (SELECT id FROM event_days WHERE event_id = $1 ORDER BY date LIMIT 1)", [event_id]
     )
     await db.db.query(
-        "UPDATE event_days SET date = '2026-12-01', starts_at = '2026-12-01T17:00:00+00:00', ends_at = '2026-12-01T20:00:00+00:00' WHERE event_id = $1",
+        f"UPDATE event_days SET date = '{FIRST}', starts_at = '{FIRST}T17:00:00+00:00', ends_at = '{FIRST}T20:00:00+00:00' WHERE event_id = $1",
         [event_id],
     )
 
@@ -89,7 +90,7 @@ async def test_camp_day_names_home_time(api: httpx.AsyncClient) -> None:
     await world.registered(parent, made)
     await _placed_event_day(made["event"]["id"])
     mine = await on_the_phone(parent)
-    [item] = await _items(api, mine, "2026-12-01", "America/New_York")
+    [item] = await _items(api, mine, str(FIRST), "America/New_York")
     assert item["kind"] == "camp"
     assert item["zoneNote"] == "9 AM–12 PM Pacific Time"
 
@@ -108,7 +109,7 @@ async def test_tournament_names_home_time(api: httpx.AsyncClient) -> None:
     await world.registered(parent, made)
     await _placed_event_day(made["event"]["id"])
     mine = await on_the_phone(parent)
-    [item] = await _items(api, mine, "2026-12-01", "America/New_York")
+    [item] = await _items(api, mine, str(FIRST), "America/New_York")
     assert item["kind"] == "tournament"
     assert item["zoneNote"] == "9 AM–12 PM Pacific Time"
 

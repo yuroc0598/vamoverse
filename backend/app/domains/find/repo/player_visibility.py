@@ -1,12 +1,5 @@
-from typing import Literal
-
-
 def connected_sql(viewer: str, target: str) -> str:
     return f"EXISTS (SELECT 1 FROM connections cn WHERE (cn.user_a = {viewer} AND cn.user_b = {target}) OR (cn.user_b = {viewer} AND cn.user_a = {target}))"
-
-
-def channel_sql(viewer: str, col: Literal["find_visibility", "name_searchable", "find_by_username", "find_by_phone", "find_by_email"]) -> str:
-    return f"(CASE u.{col} WHEN 'everyone' THEN true WHEN 'connections' THEN {connected_sql(viewer, 'u.id')} ELSE false END)"
 
 
 def visible_sql(viewer: str, target: str) -> str:
@@ -38,7 +31,6 @@ ADULT_VISIBLE_WHERE = (
     f"       AND {visible_sql('$1', 'u.id')}"
 )
 
-CAN_SEE_SQL = f"SELECT 1 WHERE {visible_sql('$1', '$2')}"
 
 PHONE_CONNECTED_SQL = f"SELECT 1 WHERE {connected_sql('$1', '$2')}"
 

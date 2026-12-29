@@ -1,9 +1,9 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Path, Query, status
 
 from app.api.caller import CallerDep
-from app.api.deps import QUEUES_NOTHING, SAME_PAGE, CurrentUser, Database
+from app.api.deps import QUEUES_NOTHING, SAME_PAGE, CurrentUser, Database, tracks
 from app.api.once import ONCE
 from app.api.paging import PageOf
 from app.api.route import ONLY_READS, ApiRoute
@@ -39,12 +39,22 @@ Before = Annotated[int, Query(ge=0, le=100, description="How many messages befor
 After = Annotated[int, Query(ge=0, le=100, description="How many messages after the hit (at most 100).")]
 
 
+def _with_whom(given: dict[str, Any]) -> dict[str, Any]:
+    kinds = ("player", "offering", "provider", "event", "registration", "group", "user")
+    return {"with": next((kind for kind in kinds if isinstance(given.get(f"{kind}Id"), str)), "unknown")}
+
+
 @router.get("", summary="Your conversations, newest first: one per family with each coach, plus every group you are in.")
 async def list_threads(db: Database, actor: CurrentUser, page: PageOf) -> Page[Thread]:
     return page.of(await inbox.list_threads(db, actor, clock.fixture_business_now()), lambda thread: thread["id"])
 
 
-@router.post("", dependencies=[ONCE], status_code=status.HTTP_201_CREATED, summary="Open a conversation with someone you may message. It sends nothing.")
+@router.post(
+    "",
+    dependencies=[ONCE, tracks("chat.opened", extra=_with_whom)],
+    status_code=status.HTTP_201_CREATED,
+    summary="Open a conversation with someone you may message. It sends nothing.",
+)
 async def start_thread(db: Database, actor: CurrentUser, target: StartThread) -> StartResult:
     return await starting.start_thread(db, actor, target)
 
@@ -60,7 +70,7 @@ async def list_messages(db: Database, actor: CurrentUser, who: CallerDep, thread
 
 @router.put(
     "/{threadId}/read-position",
-    dependencies=[SAME_PAGE, QUEUES_NOTHING],
+    dependencies=[SAME_PAGE, QUEUES_NOTHING, tracks("chat.read")],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remember how far you have read: everything up to one message. Never moves backwards.",
 )
@@ -68,7 +78,12 @@ async def set_read_position(db: Database, actor: CurrentUser, thread_id: ThreadI
     await reading.set_read_position(db, actor, thread_id, position.through_message_id)
 
 
-@router.post("/{threadId}/messages", dependencies=[SAME_PAGE, ONCE], status_code=status.HTTP_201_CREATED, summary="Send a message in a conversation.")
+@router.post(
+    "/{threadId}/messages",
+    dependencies=[SAME_PAGE, ONCE, tracks("message.sent")],
+    status_code=status.HTTP_201_CREATED,
+    summary="Send a message in a conversation.",
+)
 async def send_message(db: Database, actor: CurrentUser, thread_id: ThreadId, sent: SendMessage) -> Message:
     try:
         return await sending.send_from(db, actor, thread_id, sent)
@@ -78,7 +93,12 @@ async def send_message(db: Database, actor: CurrentUser, thread_id: ThreadId, se
         raise AppError("invalid_input", error.message, error.details) from error
 
 
-@router.post("/search", openapi_extra=ONLY_READS, summary="Search your conversations by name, plus people you can message.")
+@router.post(
+    "/search",
+    dependencies=[tracks("search.chat", text="q", results=True)],
+    openapi_extra=ONLY_READS,
+    summary="Search your conversations by name, plus people you can message.",
+)
 async def search_threads(db: Database, actor: CurrentUser, found: SearchThreads, page: PageOf) -> ChatSearchPage:
     return await search_page(db, actor, found.q, page)
 
@@ -104,12 +124,22 @@ async def list_thread_dates(
     return await thread_dates.thread_dates_page(db, actor, thread_id, clock.fixture_business_now(), archived=archived)
 
 
-@router.put("/{threadId}/hidden-dates/{date}", status_code=status.HTTP_204_NO_CONTENT, summary="Hide one date for yourself only; it stays for everyone else.")
+@router.put(
+    "/{threadId}/hidden-dates/{date}",
+    dependencies=[tracks("chat.date_hidden")],
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Hide one date for yourself only; it stays for everyone else.",
+)
 async def hide_thread_date(db: Database, actor: CurrentUser, thread_id: ThreadId, date: Day) -> None:
     await thread_dates.hide_thread_date(db, actor, thread_id, date)
 
 
-@router.delete("/{threadId}/hidden-dates/{date}", status_code=status.HTTP_204_NO_CONTENT, summary="Bring back a date row you deleted for yourself.")
+@router.delete(
+    "/{threadId}/hidden-dates/{date}",
+    dependencies=[tracks("chat.date_restored")],
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Bring back a date row you deleted for yourself.",
+)
 async def restore_thread_date(db: Database, actor: CurrentUser, thread_id: ThreadId, date: Day) -> None:
     await thread_dates.restore_thread_date(db, actor, thread_id, date)
 

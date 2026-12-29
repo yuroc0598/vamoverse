@@ -13,7 +13,6 @@ export const CHAT_SEARCH_COPY = {
   tryAgain: 'Try again',
   unavailable: 'This chat isn’t available.',
   back: 'Back to chat',
-  me: 'Me',
   hitUnavailable: 'That message isn’t available.',
 } as const
 

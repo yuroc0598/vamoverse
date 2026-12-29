@@ -48,7 +48,7 @@ async def test_removed_minimum_age_lets_everybody_in(database: db.Db) -> None:
     assert teacher["providerId"] is not None
     await db.db.query("UPDATE providers SET timezone = 'America/Los_Angeles', safety_status = 'verified' WHERE id = $1", [teacher["providerId"]])
     parent = await world.player("Rosa Diaz")
-    kid = await world.junior(parent, "Noah", 2018)
+    kid = await world.junior(parent, "Noah", world.current_year() - 8)
     camp = await world.camp(teacher, title="Tall Camp", audience="all", age_min=10)
     with pytest.raises(AppError):
         await world.registered(parent, camp, playerId=kid["id"])

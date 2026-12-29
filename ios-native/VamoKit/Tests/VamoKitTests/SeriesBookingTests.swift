@@ -104,6 +104,8 @@ struct SeriesBookingTests {
         #expect(SeriesWords.legacy(mine: "booked", child: "Noah") == "Noah is in")
         #expect(SeriesWords.legacy(mine: "waitlisted", child: "Noah") == "On the waitlist")
         #expect(SeriesWords.legacy(mine: "invited", child: nil) == "Invited")
+        #expect(SeriesWords.legacy(mine: "offered", child: nil) == "A spot opened for you")
+        #expect(SeriesWords.legacy(mine: "offered", child: "Noah") == "A spot opened for Noah")
         #expect(SeriesWords.legacy(mine: "requested", child: nil) == nil)
         #expect(SeriesWords.legacy(mine: nil, child: nil) == nil)
     }

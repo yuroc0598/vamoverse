@@ -2,6 +2,7 @@ from datetime import datetime
 
 from app.domains.bookings.repo.status import SEAT_SQL
 from app.domains.coaches.repo.setup import find_provider_sql, listed_session_sql
+from app.domains.events.repo.coverage import opened_spot_sql
 from app.domains.schedule.repo.sessions import COACH_FREE_SQL, SESSION_SELECT
 
 SEARCH_SESSIONS_SQL = (
@@ -58,10 +59,11 @@ ENROLLED_SESSIONS_SQL = """SELECT b.session_id AS "id", b.player_id AS "playerId
     AND (b.status = 'confirmed' OR (b.status = 'held' AND b.hold_expires_at > now()))
   ORDER BY p.display_name, b.player_id"""
 
-INVITED_SESSIONS_SQL = """SELECT b.session_id AS "id", b.player_id AS "playerId", p.display_name AS name,
+HELD_SPOTS_SQL = """SELECT b.session_id AS "id", b.player_id AS "playerId", p.display_name AS name, b.status,
    b.id AS "bookingId", b.offer_expires_at AS "offerExpiresAt", s.starts_at AS "startsAt", o.timezone
   FROM bookings b JOIN players p ON p.id = b.player_id JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
-  WHERE b.session_id = ANY($1) AND b.player_id = ANY($2) AND b.status = 'invited' AND p.removed_at IS NULL
+  WHERE b.session_id = ANY($1) AND b.player_id = ANY($2) AND p.removed_at IS NULL
+    AND (b.status = 'invited' OR (b.status = 'offered' AND b.offer_expires_at > now()))
   ORDER BY p.display_name, b.player_id"""
 
 WAITLIST_POSITIONS_SQL = """SELECT b.session_id AS "id", (1 + count(w.id)::int) AS "pos"
@@ -74,6 +76,13 @@ ENROLLED_EVENTS_SQL = """SELECT r.event_id AS "id", r.player_id AS "playerId", C
   FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id
   WHERE r.event_id = ANY($1) AND r.player_id = ANY($2)
     AND (r.status = 'confirmed' OR (r.status = 'held' AND r.hold_expires_at > now()))
+  ORDER BY name, r.player_id"""
+
+
+HELD_EVENT_SPOTS_SQL = f"""SELECT r.event_id AS "id", r.player_id AS "playerId", COALESCE(p.display_name, r.player_name) AS name,
+   r.id AS "registrationId", r.offer_expires_at AS "heldUntil"
+  FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id
+  WHERE r.event_id = ANY($1) AND r.player_id = ANY($2) AND (r.status = 'offered' OR {opened_spot_sql()}) AND r.offer_expires_at > now()
   ORDER BY name, r.player_id"""
 
 

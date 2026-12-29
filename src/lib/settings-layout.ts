@@ -1,4 +1,3 @@
-import { confirmedFlag } from './new-group-name'
 import { GAP_WHEELS_COPY as G, SETTINGS_LIST_COPY as T } from './format'
 
 export type FindLevel = 'everyone' | 'connections' | 'none'
@@ -34,14 +33,6 @@ export interface SettingsValues {
   gap: string | null
   cancel: string | null
 }
-
-export interface SettingsOptional {
-  addChild: boolean | null
-  findVisibility: FindLevel | null
-  showNameInNewGroups: boolean | null
-}
-
-export const FIRST_CHILD_HREF = '/settings/family?from=profile#add'
 const NOTIFICATIONS = '/settings/notifications'
 const PRIVACY = '/settings/privacy'
 const CALENDAR_SYNC = '/settings/calendar'
@@ -94,26 +85,7 @@ export function settingsLayout(labels: SettingsLabels, values: SettingsValues, t
   return { cards }
 }
 
-export function privacyItems(optional: Pick<SettingsOptional, 'findVisibility' | 'showNameInNewGroups'>): SettingsItem[] {
-  const items: SettingsItem[] = []
-  if (optional.findVisibility) items.push({ kind: 'findMe', value: optional.findVisibility })
-  if (optional.showNameInNewGroups !== null) items.push({ kind: 'newGroupName', value: optional.showNameInNewGroups })
-  return items
-}
-
 interface MeGroups { groups: { key: string; rows: { key: string }[] }[] }
-interface AccountRead { findVisibility: FindLevel; showNameInNewGroups?: boolean }
-
-export async function settingsOptional(reads: { me: () => Promise<MeGroups>; account: () => Promise<AccountRead> }): Promise<SettingsOptional> {
-  const [me, account] = await Promise.allSettled([reads.me(), reads.account()])
-  const rows = (key: string) => (me.status === 'fulfilled' ? me.value.groups.find((g) => g.key === key)?.rows ?? [] : null)
-  const settingsRows = rows('settings')
-  return {
-    addChild: settingsRows ? settingsRows.some((r) => r.key === 'addChild') : null,
-    findVisibility: account.status === 'fulfilled' ? account.value.findVisibility : null,
-    showNameInNewGroups: account.status === 'fulfilled' ? confirmedFlag(account.value.showNameInNewGroups) : null,
-  }
-}
 
 export async function canAddFirstChild(read: () => Promise<MeGroups>): Promise<boolean> {
   try {
@@ -121,10 +93,4 @@ export async function canAddFirstChild(read: () => Promise<MeGroups>): Promise<b
   } catch {
     return false
   }
-}
-
-export function meGroupRows<T extends { key: string }>(groupKey: string, rows: T[]): T[] {
-  if (groupKey === 'settings') return []
-  if (groupKey === 'coaching') return rows.filter((r) => r.key !== 'start')
-  return rows
 }

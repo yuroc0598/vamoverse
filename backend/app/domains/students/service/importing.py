@@ -47,12 +47,6 @@ async def import_invites(db: Db, provider_id: str, rows: list[NewContact]) -> Im
     return result
 
 
-def preview_invite_text(text: str) -> ImportPreview:
-    parsed = parse_contacts(text)
-    rows = parsed["rows"][:MAX_IMPORT_ROWS]
-    return {"rows": rows, "skipped": parsed["skipped"], "ready": len(rows), "repeated": 0, "already": 0}
-
-
 async def preview_invite_counts(db: Db, provider_id: str, text: str) -> ImportPreview:
     parsed = parse_contacts(text)
     rows = parsed["rows"][:MAX_IMPORT_ROWS]

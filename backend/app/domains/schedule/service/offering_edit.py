@@ -152,21 +152,18 @@ async def _touch_future(t: Db, offering_id: str, new: Offering, from_start: date
 async def _finish_update(flow: FinishUpdate) -> OfferingUpdate:
     if flow.new["courtId"] and flow.new["courtId"] != flow.current["courtId"]:
         await post_group_court_changed_for_offering(flow.t, flow.provider_id, flow.offering_id, flow.new)
-    if (
-        flow.new["courtId"] != flow.current["courtId"]
-        or codec.text(flow.new["locationName"]) != codec.text(flow.current["locationName"])
-        or codec.text(flow.new["locationNote"]) != codec.text(flow.current["locationNote"])
-    ):
+    place_changed = any(codec.text(flow.new[key]) != codec.text(flow.current[key]) for key in ("courtId", "locationName", "locationNote"))
+    if place_changed:
         current_place = flow.current["locationName"] if flow.current["locationName"] is not None else None
         next_place = flow.new["locationName"] if flow.new["locationName"] is not None else None
         new_place = flow.new["courtId"] != flow.current["courtId"] or next_place != current_place
         for uid in await tell_place(flow.t, flow.offering_id, flow.new, new_place):
-            flow.told[uid] = None
+            flow.told.setdefault(uid, False)
         await record_new_place(flow.t, flow.provider_id, flow.before)
     gone_methods = [m for m in flow.current["methods"] if m != "card" and m not in flow.new["methods"]]
     if gone_methods:
         for uid in await tell_methods_gone(flow.t, flow.offering_id, gone_methods, flow.new):
-            flow.told[uid] = None
+            flow.told.setdefault(uid, False)
     await merge_save_notices(flow.t, flow.offering_id, flow.since)
     offering = await get_offering(flow.t, flow.offering_id)
     assert offering is not None
@@ -177,7 +174,8 @@ async def _finish_update(flow: FinishUpdate) -> OfferingUpdate:
         "eventOverlaps": await event_overlaps(flow.t, flow.provider_id, flow.offering_id),
         "effects": flow.effects,
         "told": await names_of(flow.t, flow.told),
-        "timeChanged": flow.schedule_changed and not flow.end_only,
+        "timeChanged": any(flow.told.values()),
+        "placeChanged": place_changed,
     }
 
 
@@ -238,7 +236,7 @@ async def apply_offering_update(
     effects["checkouts"] = await _touch_future(t, offering_id, new, from_start)
     kept_with_bookings = 0
     notices: list[str] = []
-    told: dict[str, None] = {}
+    told: dict[str, bool] = {}
     if move_booked:
         await _move_booked(MoveBooked(t, provider_id, offering_id, current, new, ch, notices, told, effects, from_start))
     elif end_only and new["slotsPerDay"] == 1:
@@ -246,12 +244,10 @@ async def apply_offering_update(
     elif schedule_changed and current["visibility"] == "invite" and (current["slotsPerDay"] != 1 or new["slotsPerDay"] != 1):
         await _rebuild_invite(RebuildInvite(t, provider_id, offering_id, current, new, ch, told, skip_days, _collect))
     elif schedule_changed and current["slotsPerDay"] == 1 and new["slotsPerDay"] == 1:
-        await _adopt_fresh(AdoptFresh(t, provider_id, offering_id, current, new, ch, skip_days, told, _collect))
+        await _adopt_fresh(AdoptFresh(t, provider_id, offering_id, current, new, ch, skip_days, notices, told, _collect))
     elif schedule_changed:
         kept_with_bookings = await _detach_and_regrow(t, provider_id, offering_id, current, ch, skip_days)
-    return await _finish_update(
-        FinishUpdate(t, provider_id, offering_id, current, new, before, since, kept_with_bookings, notices, told, effects, schedule_changed, end_only)
-    )
+    return await _finish_update(FinishUpdate(t, provider_id, offering_id, current, new, before, since, kept_with_bookings, notices, told, effects))
 
 
 async def add_date_back(db: Db, provider_id: str, offering_id: str, date: str, choice: OverlapChoice | None = None) -> AddedDate:

@@ -4,13 +4,6 @@ import type { CodeSent as SentAnswer, PhoneSwapped } from '@/api/types.gen'
 import type { Answer, Operation, Wish } from '@/lib/api'
 import type { Changed, CodeSent, MobileChangeIo } from '@/lib/mobile-change'
 
-export const MOBILE_CHANGE_OPERATIONS = {
-  start: startPhoneChange,
-  verify: finishPhoneChange,
-  resend: resendPhoneChangeCode,
-  read: getAccount,
-} as const
-
 export type Post = <F extends Operation>(operation: F, wish: Wish<F>) => Promise<Answer<F>>
 
 const live: Post = (operation, wish) => send(operation, wish)

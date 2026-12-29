@@ -397,8 +397,6 @@ class BirthDateSource(TypedDict):
     birthYear: int | None
 
 
-type LevelKey = Literal["utrSingles", "utrDoubles", "ntrp", "wtn", "utrProfileId", "tier"]
-
 type RatingKey = Literal["utrSingles", "utrDoubles", "ntrp", "wtn"]
 
 type ProfileKey = Literal["utrProfileId", "tier"]

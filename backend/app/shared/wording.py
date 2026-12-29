@@ -54,17 +54,10 @@ ROSTER_PAYMENT_LABELS = {
 }
 
 CERTIFICATION_COPY = {
-    "sectionTitle": "Certifications",
-    "selfReported": "Self-reported",
-    "expired": "Expired",
-    "otherPlaceholder": "Certification name",
     "reminderTitle": "A certification expires soon",
 }
 
 MONEY_COPY = {
-    "cardProcessing": "Players pay the card fee on top of your price.",
-    "notPaidHelp": "When someone pays you cash, Venmo or Zelle, tap Mark paid. We remind them for you the day after, then after 3 and 7 days.",
-    "allPaid": "Everyone has paid.",
     "notPaidAmount": "{amount} not paid",
     "notPaidTitle": "Not paid yet · {amount}",
     "comingUp": "Coming up · {lessons} · {amount}",
@@ -74,13 +67,6 @@ MONEY_COPY = {
 
 FEE_COPY = {
     "processingFee": "Card fee",
-    "feeLine": "+ {fee} card fee",
-    "noFee": "No fee",
-    "price": "Price",
-    "total": "Total",
-    "paidByPlayers": "Card fees paid by players",
-    "notRefunded": "The card fee isn’t given back.",
-    "payWithFee": "Pay {total} ({amount} + {fee} card fee)",
 }
 
 OVERLAP_COPY = {
@@ -110,9 +96,6 @@ STUDENT_COPY = {
     "cancelledByYou": "Cancelled by you",
     "paidWithFee": "{amount} (+ {fee} card fee)",
     "notConfirmed": "Not confirmed",
-    "campsTitle": "Camps & tournaments",
-    "lessonsTitle": "Lessons coming up",
-    "notPaidTitle": "Not paid",
     "reportedState": "{name} says it’s paid",
     "paidTitle": "Paid (last 90 days)",
     "fateNoShow": "No-show",
@@ -134,20 +117,10 @@ STUDENT_COPY = {
     "missed": "Didn’t come",
     "historyTitle": "History",
     "removeConfirm": "{name} won’t show in your chats and groups. You can still message about lessons already booked. {name} comes back if they book again.",
-    "reportedPaid": "{name} says it’s paid",
     "reportedWaiting": "Reported · waiting for you",
-    "receivedConfirm": "Received {amount} from {name} by {method}?",
 }
 
 CONNECT_COPY = {
-    "connect": "Connect",
-    "pending": "Pending",
-    "message": "Message",
-    "accept": "Accept",
-    "decline": "Decline",
-    "accepted": "Accepted",
-    "declined": "Declined",
-    "requests": "Requests",
     "notConnected": "Connect with {name} first.",
     "verifyPhone": "Verify your phone number to send a request.",
     "self": "That’s you.",
@@ -161,41 +134,13 @@ CONNECT_COPY = {
 }
 
 PHOTO_COPY = {
-    "add": "Add photo",
-    "change": "Change photo",
-    "remove": "Remove photo",
     "notImage": "That file isn’t a photo. Use a JPEG, PNG or WebP.",
     "tooBig": "That photo is too big. Pick one under 10 MB.",
 }
 
-THREAD_COPY = {
-    "more": "More",
-    "details": "Details",
-    "eventDetails": "Event details",
-    "lessonDetails": "Lesson details",
-    "settings": "Chat settings",
-    "message": "Message",
-    "send": "Send",
-    "noMessages": "No messages yet.",
-    "replyPrivately": "Reply",
-    "info": "Info",
-    "me": "Me",
-    "allDates": "All dates",
-    "removeDate": "Remove this date",
-    "removeDateConfirm": "Remove {date} from your chats? Just you — the chat and everyone else stay.",
-    "dateRemoved": "Removed.",
-}
 
 PLAYERS_COPY = {
     "roles": {"coach": "Coach", "hitter": "Paid hitter", "both": "Coach · Paid hitter", "player": "Player"},
-    "sessions": "Sessions",
-    "players": "Players",
-    "search": "Name, @username or phone",
-    "findVisibility": "Who can find you",
-    "visibility": {"everyone": "Everyone", "connections": "Connections only", "none": "No one"},
-    "city": "City",
-    "username": "Username",
-    "nearYou": "Near you",
 }
 
 KID_COPY = {
@@ -216,7 +161,6 @@ FIND_CARD_COPY = {
     "nextOpen": "Next open: {when}",
     "spotsLeft": "{n} spot left|{n} spots left",
     "fullWaitlist": "Full · waitlist",
-    "kidsOnly": "Kids only",
     "needsOk": "{coach} will need to OK it",
     "coach": "Coach",
     "hitter": "Paid hitter",
@@ -224,7 +168,6 @@ FIND_CARD_COPY = {
     "book": "Book",
     "paidHitting": "Paid hitting",
     "groupSmall": "Group, up to 4 players",
-    "what": {"private": "Private", "semi_private": "Group", "group": "Group", "hitting": "Paid hitting", "camp": "Camp", "tournament": "Tournament"},
     "free": "Free",
     "types": {
         "tournament": "Tournament",
@@ -241,12 +184,8 @@ FIND_CARD_COPY = {
 }
 
 INVITE_TO_COPY = {
-    "title": "{coach} invited {who} to {what}",
-    "body": "Tap to see it and sign up.",
     "already": "Already signed up",
     "nofit": "No fitting group",
-    "today": "Already invited today",
-    "and": " and ",
 }
 
 CHAT_UPDATE_KINDS = (
@@ -452,21 +391,17 @@ MESSAGE_COPY = {
     "fromIn": "{name} in {title}",
     "from": "Message from {name}",
     "cantLeave": "You can’t leave this chat.",
-    "cantHide": "You can mute this group instead.",
     "deletedAccount": "Deleted account",
     "requestNotPending": "That request has already been answered.",
     "requestNotHitting": "Only a paid hitting request can be messaged from here.",
     "noReachableAdult": "There is no adult to message for this request.",
     "archivedChat": "This chat is archived.",
-    "requestBlocked": "You can’t message this person.",
     "mentionInvalid": "That person can’t be mentioned.",
     "onlyGroups": "Only group chats can be switched.",
     "oneToOneOnly": "You can do this from a 1:1 chat.",
     "reportGroupNotGroup": "You can report a group from a group chat.",
     "reportGroupAdmin": "Group admins can’t report their own group.",
-    "sysBooked": "{who} booked {what} with {coach} for {when}",
     "sysJoined": "{who} joined through {coach}’s link",
-    "sysWhat": {"private": "a private lesson", "hitting": "a paid hitting session"},
 }
 
 OFFERING_COPY = {"onlyForStudent": "Only {name} can see this lesson"}
@@ -550,12 +485,6 @@ ME_COPY = {
     "shareText": "Book a lesson on Vamoverse: {url}",
     "addChild": "Add your child",
     "money": "Money",
-    "toPay": "To pay {amount}",
-    "earned": "{amount} in the last 30 days",
-    "setUpPay": "Set up how you get paid",
-    "nothingToPay": "Nothing to pay",
-    "lessons": "Lessons",
-    "hitting": "Paid hitting",
     "sessions": "Sessions",
     "students": "Students · {n}",
     "players": "Players · {n}",
@@ -573,39 +502,8 @@ ME_COPY = {
 }
 
 CONNECTOR_COPY = {
-    "connectAgent": "Connect an AI agent",
-    "title": "Connected agents",
-    "addTitle": "Add an agent",
-    "readOnly": "Read only",
-    "readAndChange": "Read and change",
-    "readDesc": "Sees your schedule and bookings.",
-    "writeDesc": "Books, moves, and cancels for you.",
-    "lastUsedNever": "Not used yet",
-    "waitingToConnect": "Waiting to connect — finish sign-in in the agent app",
-    "disconnect": "Disconnect",
     "disconnectedTitle": "{name} disconnected",
     "disconnectedBody": "Access revoked — {name} can no longer reach your account.",
-    "levelLabel": "Level",
-    "allowTitle": "Allow access?",
-    "allowApprove": "Allow",
-    "allowDeny": "Don’t allow",
-    "allowUnknownLevel": "Unknown access level. Start again from your agent app.",
-    "allowSubtitle": "{name} wants access to your Vamoverse account.",
-    "allowSentTo": "After you allow, you’ll be sent to {host}.",
-    "unverifiedApp": "Unverified app: not made by Vamoverse, Anthropic or OpenAI.",
-    "roleSee": {
-        "coach": "See your calendar, students and messages",
-        "parent": "See your children’s lessons, payments and messages",
-        "player": "See your lessons and what you owe",
-        "hitter": "See your hitting sessions and messages",
-    },
-    "roleAct": {
-        "coach": "Create and move lessons, add or block times",
-        "parent": "Book and cancel your children’s lessons",
-        "player": "Book and cancel your lessons",
-        "hitter": "Set your hitting hours and block time",
-    },
-    "sendMessages": "Send messages for you",
 }
 
 ME_TABS_COPY = {
@@ -634,8 +532,6 @@ TODO_THREAD_COPY = {
     "invited": "{coach} invited {who} to {title}",
     "offer": "A spot opened in {title}",
     "confirmBy": "confirm by {time}",
-    "moved": "{whose} lesson moved",
-    "your": "Your",
     "pay": "Pay for {what}",
     "check": "Check {payer}’s payment",
     "claim": "Check {payer}’s {amount} {method}",
@@ -653,7 +549,6 @@ TODO_THREAD_COPY = {
     "letIn": "Let {name} in",
     "declinedRequest": "Declined {name}’s request",
     "attendanceAll": "Saved attendance · everyone came",
-    "attendanceSaved": "Saved attendance",
     "attendanceCount": "Saved attendance · {n} of {m} came",
 }
 
@@ -875,7 +770,6 @@ INVITE_COPY = {
     "payAtCourt": "Pay at court.",
     "cardAfter": "Your card is charged after each lesson.",
     "confirmedMany": "{name} confirmed {n} {lessons} ({days}, {range}){paying}.",
-    "payAnotherWay": "Pay another way",
     "confirmedOne": "{name} confirmed",
     "cancelledInvite": "{coach} cancelled this invite. Nothing was booked or charged.",
     "expiredInvite": "This invite expired. Nothing was booked or charged.",
@@ -893,7 +787,6 @@ INVITE_COPY = {
     "bookedHeader": "{n} lessons booked",
     "homeGroup": "{whose} {lessons} · {days}, {range} · {n} lessons",
     "homeGroupAction": "Confirm",
-    "cardSaved": "Card saved · nothing charged yet",
     "saveConfirmAll": "Save a card and confirm {n} lessons",
     "saveConfirmOne": "Save a card and confirm {date}",
     "saveCardText": "Save your card. Nothing is charged now. {amount} is charged {window} each lesson ({dates}).",
@@ -930,7 +823,6 @@ INVITE_COPY = {
     "cancelNothing": "Nothing was paid, so there’s nothing to refund.",
     "cancelNothingPlain": "nothing was paid, so there’s nothing to refund.",
     "cancelTold": "{coach} will be told.",
-    "cancelledAll": "Cancelled {n} lessons.",
     "cancelledMany": "{name} cancelled {n} {lessons} ({days}, {range}).",
     "youCancelled": "You cancelled {whose} {n} {day} lessons ({range}).",
     "allCancelled": "All {n} lessons cancelled ({days}, {range})",
@@ -1012,16 +904,13 @@ REFUND_RESULT_COPY = {
 
 NO_SHOW_COPY = {
     "confirm": "Mark {name} as a no-show? {money}, and {payer} will be told.",
-    "cardFee": "{payer}’s card is charged {total}: your {fee} no-show fee plus the card fee",
     "paysFee": "{payer} still pays your {fee} no-show fee{how}",
     "noticeTitle": "{first} missed {title}",
     "noticeDirect": "No-show fee: {fee}. Pay {coach}{how}.",
-    "noticeCard": "No-show fee: {fee}, charged to your card ({total} with the card fee).",
     "noticeNone": "No fee this time.",
     "noticeCovered": "No-show fee: {fee}, covered by what you paid.",
     "noticeNothingMore": "Nothing more to pay.",
     "noticeCardBack": "{amount} goes back to your card.",
-    "noticePackageUsed": "The package lesson is used.",
     "noticePackageBack": "The lesson goes back on your package.",
     "noFee": "Your policy has no no-show fee, so there’s nothing to pay",
     "cardKept": "Per your policy you keep {fee} and {back} goes back to their card",
@@ -1058,7 +947,6 @@ CANCEL_COPY = {
     "summaryCard": "{n} get their money back on their card.",
     "summaryOutside": "You send {amount} back by cash, Venmo or Zelle.",
     "nobody": "No one is booked.",
-    "rainOut": "Cancel all your lessons on {date}?",
     "rainOutAll": "Cancel all {n} lessons on {date}?",
     "rainOutTwo": "Cancel both lessons on {date}?",
     "rainOutOne": "Cancel your lesson on {date}?",
@@ -1085,7 +973,6 @@ DAY_CANCEL_COPY = {
 MARK_PAID_COPY = {
     "button": "Mark paid",
     "gotIt": "Got it",
-    "notYet": "Not yet",
     "notArrived": "Not arrived yet",
     "cardFailed": "Card didn’t go through",
     "done": "Marked paid",
@@ -1119,7 +1006,7 @@ CANCEL_MONEY_COPY = {
     "offBill": "{amount} came off {payer}’s open bill.",
 }
 
-MINE_COPY = {"signedUp": "Signed up", "notPaid": "{amount} not paid"}
+MINE_COPY = {"signedUp": "Signed up"}
 
 SESSION_STATUS_COPY = {"cancelled": "Cancelled"}
 
@@ -1291,13 +1178,9 @@ MONEY_FATE_COPY = {
 PAYMENT_REMINDER_COPY = {
     "notYet": "You can send a reminder once free cancelling has ended.",
     "title": "Payment reminder: {title} on {date}",
-    "body": "{player} · {date} · {amount}.",
     "payByCard": "Pay by card here, or pay {coach} another way.",
     "payDirectly": "Please pay {coach}.",
     "checkPayment": "Please check your payment to {coach}.",
-    "sendReminder": "Send reminder",
-    "remindedToday": "Reminded today",
-    "reminded": "Reminded {when}",
     "remindedNow": "Reminded · just now",
     "remindedOn": "Reminded · {when}",
     "againAt": "You can remind them again at {time}.",
@@ -1420,166 +1303,37 @@ ERROR_REASONS = {
 }
 
 EVENT_COPY = {
-    "messageGroup": "Message group",
-    "managePlayers": "Manage players",
     "cohostNotCoach": "Co-hosts need to be coaches on Vamoverse.",
     "ageOnDec31": "{age} on Dec 31, {year}",
-    "movedTo": "Moved to {option}",
-    "waiverSigned": "Waiver signed",
-    "noPhotosJunior": "No photos, please (parent’s choice)",
-    "noPhotos": "No photos, please",
-    "notPaidYet": "{amount} not paid yet",
-    "notPaidTile": "Not paid yet",
-    "holding": "Paying now",
-    "signedUp": "Signed up",
-    "waitlist": "Waitlist",
-    "full": "Full",
-    "spotsLeft": "{n} left",
-    "waiting": "{n} waiting",
-    "register": "Register",
-    "registerAndPay": "Register and pay",
-    "registering": "Registering…",
-    "registerBelowPaired": "{partner} invited you to play {option} with them. Register below and you’ll be paired.",
-    "partnerLinkGone": "That partner link isn’t valid any more. You can still register and ask to be paired.",
 }
 
 PAY_HOW_COPY = {
-    "title": "How you get paid",
-    "intro": "Your Venmo, Zelle and cash details. Only people paying you see these, on their booking.",
-    "venmoTitle": "Venmo",
-    "venmoHandleLabel": "Venmo username",
-    "venmoHandlePlaceholder": "@your-venmo-name",
-    "venmoQrLabel": "Venmo QR code (optional)",
-    "venmoQrHelp": "In Venmo, tap your QR code, take a screenshot, and upload it here.",
-    "zelleTitle": "Zelle",
-    "zelleQrLabel": "Zelle QR code",
-    "zelleQrHelp": "In your bank app, open Zelle, show your QR code, take a screenshot, and upload it here.",
-    "zelleContactLabel": "Zelle email or mobile (optional)",
-    "uploadQr": "Upload QR code",
-    "replaceQr": "Replace QR code",
-    "removeQr": "Remove",
-    "qrSaved": "QR code saved",
-    "save": "Save",
-    "saved": "Saved",
-    "cardTitle": "Card",
-    "cardConnected": "Card payments are on. Players pay the card fee.",
-    "cardNotConnected": "Set up card payments to take cards.",
-    "cashNote": "Tap Mark paid when you get cash.",
-    "takesCash": "I take cash",
     "lastMethod": "Keep at least one way to get paid.",
 }
 
 PAY_COPY = {
-    "total": "Total",
-    "pickWho": "Pick who’s playing",
-    "howToPay": "How to pay",
-    "payWithVenmo": "Pay with Venmo",
-    "payWithZelle": "Pay with Zelle",
-    "payByCard": "Pay by card",
-    "showQr": "Show QR code",
-    "hideQr": "Hide QR code",
-    "saveQr": "Save QR code",
-    "zelleHelp": "Open your bank app → Zelle → scan the code or paste the details.",
-    "zelleContact": "Zelle email or mobile",
-    "venmoHandle": "Venmo username",
-    "amount": "Amount",
-    "note": "Note",
-    "payTo": "Pay {coach}",
-    "cashLine": "Pay {coach} in cash",
     "sentButton": "I’ve sent it",
     "sentWith": "I’ve sent it by {method}",
-    "sentNote": "You told {coach} you paid {amount} by {method}.",
-    "notReceived": "{coach} says it hasn’t arrived yet",
-    "feeLine": "+ {fee} card fee",
-    "noFee": "No fee",
-    "processingFee": "Card fee",
-    "copy": "Copy",
-    "copied": "Copied",
-    "sentClaim": "Says they sent {amount} by {method} · {when}",
-    "notReceivedButton": "Not yet",
     "notReceivedConfirm": "Tell {player} the money hasn’t arrived?",
-    "notReceivedDone": "We told {player} it hasn’t arrived.",
-    "markPaidButton": "Mark paid",
     "markPaidConfirm": "Mark {name}’s {amount} paid? How did they pay?",
     "markPaidConfirmFor": "Mark {name}’s {amount} for {what} paid? How did they pay?",
-    "qrLabel": "{coach}’s {method} QR code",
     "paidWith": "Paid · {method}",
-    "claimRefundDirect": "send {amount} back",
-    "claimAskBack": "Ask {coach} for {amount} back.",
-    "sentWaiting": "Waiting for {coach} to confirm.",
     "cardStillProcessing": "Your card payment is still processing.",
-    "refundSentButton": "Sent back",
-    "refundSentYes": "Yes, sent",
-    "paidLine": "Paid {amount}",
-    "cardOnFileTitle": "Card on file",
-    "cardOnFileHelp": "Used for lessons and camps you pay by card. It’s only charged for something you booked.",
     "signedUpPaid": "You’re signed up · Paid {amount}",
-    "refundedLine": "{amount} refunded",
-    "refundSentNote": "{coach} says they sent your {amount} back.",
-    "toRefundTitle": "Money to send back",
-    "toRefundHelp": "Send this back by Venmo, Zelle or cash, then tap Sent back. We’ll tell the family.",
-    "paymentHeld": "Payment is held for review.",
-    "paymentHeldDetail": "Charges are paused while this payment is under review. Nothing is refunded automatically.",
-    "paymentReviewTransferred": "Payment under review.",
-    "paymentReviewTransferredDetail": "This payment was already collected. It stays under review; nothing is refunded automatically.",
 }
 
 MONEY_LINE_LABELS = {
-    "collected": "Money in",
-    "refunded": "Given back",
-    "refundedDirect": "Also given back by Venmo, Zelle or cash",
-    "platformFees": "Vamoverse fee",
     "platformFeesPct": "Vamoverse fee ({pct}% of card payments)",
     "platformFeesPro": "Vamoverse fee (Pro: none)",
-    "net": "You keep",
-    "disputed": "Disputed with their bank",
-    "paidOutside": "Paid by cash, Venmo or Zelle",
     "paidOutsideCount": "{n} paid by cash, Venmo or Zelle: {amount}",
     "sessionsTaught": "{n} lesson taught|{n} lessons taught",
-    "sessions": "Lessons",
-    "eventDays": "Camp and tournament days",
-    "last30Days": "Last 30 days",
-    "downloadCsv": "Download CSV",
 }
 
 AUTH_COPY = {
     "currentPasswordWrong": "That password isn’t right.",
-    "title": "Sign in or sign up",
-    "subtitle": "Enter your mobile number. New here? We’ll text you a code to make your account.",
-    "phoneLabel": "Mobile number",
-    "phonePlaceholder": "(555) 010-0123",
-    "continue": "Continue",
-    "working": "Please wait…",
-    "passwordTitle": "Welcome back",
-    "stepPassword": "Enter your password",
-    "stepCode": "Enter the code we texted to {phone}",
-    "passwordLabel": "Password",
-    "signIn": "Sign in",
-    "textCode": "Text me a code instead",
-    "forgot": "Forgot password?",
-    "changeNumber": "Change number",
-    "codeTitle": "Enter the code",
-    "codeSentTo": "We texted a 6-digit code to {phone}.",
-    "codeLabel": "6-digit code",
-    "verify": "Continue",
-    "checking": "Checking…",
-    "resend": "Send again",
-    "resendIn": "Send again in {seconds}s",
-    "setPasswordTitle": "Set a password",
-    "resetPasswordTitle": "Set a new password",
-    "setPasswordWhy": "You’ll use your number and this password to sign in.",
-    "newPasswordLabel": "Password",
-    "passwordRule": "At least 8 characters.",
     "tryAgainIn": "Too many tries. Try again in {wait}.",
     "triesLeft": "{n} {tries} left before a 1-hour pause.",
     "currentPasswordNeeded": "Enter your current password.",
-    "savePassword": "Save password",
-    "passwordChanged": "Password changed",
-    "signInAgain": "Sign in again",
-    "signOut": "Sign out",
-    "signInShort": "Sign in",
-    "signInToSee": "Sign in to see this.",
-    "devHint": "Development: no text is sent and the code is always 000000.",
 }
 
 COACH_SETUP_COPY = {
@@ -1652,8 +1406,6 @@ BOOKING_COPY = {
     "inviteWithdrawn": "{coach} withdrew this invitation.",
     "cancelOne": "Cancel {whose} {noun} on {date}? {money}",
     "packagePaid": "Prepaid",
-    "signInToBook": "Sign in to book. New here? It takes a minute with your mobile number.",
-    "signInButton": "Sign in to book",
     "signedOutNote": "You’ll make an account next.",
     "confirmBy": "Confirm by {when}",
     "confirmAll": "Confirm all {n} lessons",
@@ -1693,13 +1445,6 @@ PROGRESS_COPY = {
     "tiers": ["New", "Learning", "Solid", "Strong", "Excellent"],
     "noLevel": "No level yet",
     "setBy": "{name} · {date}",
-    "countNone": "No lessons yet",
-    "countOne": "1 lesson",
-    "countMany": "{n} lessons",
-    "focusTitle": "Focus",
-    "usualFocusTitle": "Usual focus",
-    "tagsTitle": "What you worked on",
-    "noFocus": "No focus set",
     "usualFocusSaved": "Saved. {n} upcoming lessons use it.",
     "usualFocusSavedOne": "Saved. 1 upcoming lesson uses it.",
     "usualFocusSavedNone": "Saved. New lessons will use it.",
@@ -1707,7 +1452,6 @@ PROGRESS_COPY = {
 
 RATING_SYSTEM_LABELS = {"utr_singles": "UTR", "utr_doubles": "UTR doubles", "ntrp": "NTRP", "wtn": "WTN"}
 
-RATING_SOURCE_LABELS = {"utr_profile_linked": "UTR profile linked", "self_reported": "self-reported"}
 
 LEDGER_COPY = {
     "toPay": "To pay",
@@ -1724,11 +1468,9 @@ LEDGER_COPY = {
     "paidByCard": "Paid by card",
     "paidAtCourt": "Paid at court",
     "paidBy": "Paid by {method}",
-    "refundReceived": "Refund received",
     "refundSent": "Refund sent",
     "reportedPaid": "{person} says they paid {amount}",
     "refundTo": "Refund to send",
-    "refundedBy": "{person} refunded {amount}",
     "sentBy": "{person} sent {amount}",
     "stillToSend": "{person} still has to send it",
     "refunded": "Refunded",
@@ -1857,15 +1599,6 @@ CALENDAR_KIND_LABELS = {
 }
 
 COACH_CALENDAR_COPY = {
-    "courts": "Courts",
-    "gap": "Time between lessons",
-    "gapOption": "{n} min",
-    "gapSaved": "Saved.",
-    "gapUnconfirmed": "Couldn’t confirm that change. Your current setting is shown.",
-    "gapUnavailable": "Couldn’t load this setting. Try again in a moment.",
-    "gapCheck": "Check again",
-    "gapSessionChanged": "Your session changed. Go back to Calendar and open this again.",
-    "gapBack": "Calendar",
     "cancelledBy": "{name} cancelled",
     "cancelledLateBy": "{name} cancelled late",
     "cancelledLate": "Cancelled late",
@@ -1890,10 +1623,6 @@ COACH_CALENDAR_COPY = {
     "prepaidTag": "Prepaid",
     "checkTag": "Check payment",
     "bookCourt": "Book a court",
-    "seeThisWeek": "See this week",
-    "earlierWeeks": "Earlier weeks",
-    "todayAndTomorrow": "Today & tomorrow",
-    "byWeek": "By week",
     "nothingComingUp": "Nothing coming up.",
 }
 
@@ -1909,10 +1638,6 @@ CALENDAR_LIST_COPY = {
     "all": "All",
     "teach": "I teach",
     "paidHitting": "Paid hitting",
-    "nothingToday": "Nothing today.",
-    "nothingOnDay": "Nothing on this day.",
-    "backToMonth": "Back to month",
-    "nothingThisWeek": "Nothing this week.",
     "play": "I play",
     "me": "Me",
     "paid": "Paid",
@@ -1936,16 +1661,11 @@ CALENDAR_LIST_COPY = {
     "newCoach": "Add your first lesson time.",
     "addFirst": "Add your first lesson time",
     "rangeTooBig": "Ask for at most 366 days at a time.",
-    "showLater": "Show later",
-    "accept": "Accept",
-    "decline": "Decline",
-    "zone": "{zone}",
     "offClass": "Off this class",
 }
 
 CALENDAR_NOUNS = {"lesson": "lesson", "group": "group lesson", "hitting": "paid hitting session", "camp": "camp", "tournament": "tournament"}
 
-CLIENT_KINDS = ("screen", "tap", "submit", "search", "error", "crash")
 
 AGE_RANGE_MIN = 1
 

@@ -66,7 +66,7 @@ async def caller(request: Request) -> Caller:
 
 
 def forget_caller(request: Request) -> None:
-    request.state.caller = replace(request.state.caller, actor=None, session_id=None)
+    request.state.caller = replace(request.state.caller, actor=None, session_id=None, action_id=None)
 
 
 CallerDep = Annotated[Caller, Depends(caller)]

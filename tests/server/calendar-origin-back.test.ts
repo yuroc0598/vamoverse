@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { addDays, daysFromToday } from '@/lib/time'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { addDays } from '@/lib/time'
+import { daysFromToday } from '../helpers/days'
 import { TIME_ZONE_COOKIE } from '@/lib/time-zone-cookie'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { addJunior, createBooking, updatePayMethods, createEvent, getHostedEvent, publishEvent, registerForEvent } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -49,8 +50,8 @@ function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
 }
 
 const sign = async (userId: string) => {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}; ${TIME_ZONE_COOKIE}=America/Los_Angeles` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}; ${TIME_ZONE_COOKIE}=America/Los_Angeles` })
 }
 async function calendar(userId: string, params: Record<string, string>) {
   await sign(userId)
@@ -70,7 +71,7 @@ async function coachWithVenmoLesson() {
   const coach = await makeProvider('Alex Rivera')
   await connectPayouts(coach)
   await verifySafety(coach)
-  await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+  await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-tennis' } })
   const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: D })
   return { coach, sessionId }
 }
@@ -79,7 +80,7 @@ describe('opening a booking from the Calendar and going Back', () => {
   it('carries the Calendar view, date and filter on agenda links, and the Calendar page no longer shows To do cards', async () => {
     const { sessionId } = await coachWithVenmoLesson()
     const maya = await makeUser('Maya Chen')
-    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    const { booking } = await as(maya)(createBooking, { body: { sessionId, method: 'venmo' } })
     const origin = encodeURIComponent(`/calendar?view=day&date=${D}`)
     const day = await calendar(maya.userId, { view: 'day', date: D, who: 'teach' })
     const [content] = findDeep(day, CalendarContent)
@@ -93,8 +94,8 @@ describe('opening a booking from the Calendar and going Back', () => {
     const { coach } = await coachWithVenmoLesson()
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'all', capacity: 4, priceCents: 2500, methods: ['venmo'], repeatWeekdays: null, startDate: D, startTime: '17:30' })
     const dave = await makeUser('Dave Kim')
-    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-    await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'venmo' })
+    const mia = (await as(dave)(addJunior, { body: { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } }))!.id
+    await as(dave)(createBooking, { body: { sessionId, playerIds: [mia], method: 'venmo' } })
     const day = await calendar(dave.userId, { view: 'day', date: D, who: mia })
     const [content] = findDeep(day, CalendarContent)
     const text = JSON.stringify((content.props as unknown as { scope: unknown }).scope)
@@ -105,7 +106,7 @@ describe('opening a booking from the Calendar and going Back', () => {
   it('goes Back to the same Calendar view, date and filter from the booking page, and stays Money for a Money-origin or no origin', async () => {
     const { sessionId } = await coachWithVenmoLesson()
     const maya = await makeUser('Maya Chen')
-    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    const { booking } = await as(maya)(createBooking, { body: { sessionId, method: 'venmo' } })
     const from = `/calendar?view=week&date=${D}&who=teach`
     expect(backOf(await detail(BookingPage, maya.userId, booking.id, { from }))).toEqual({ href: from, label: 'Calendar' })
     expect(backOf(await detail(BookingPage, maya.userId, booking.id, { from: `${from}&evil=1&next=https%3A%2F%2Fx.example` }))).toEqual({ href: from, label: 'Calendar' })
@@ -121,16 +122,16 @@ describe('opening a camp registration from the Calendar and going Back', () => {
     const coach = await makeProvider('Alex Rivera')
     await connectPayouts(coach)
     await verifySafety(coach)
-    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-tennis' } })
     const startDate = daysFromToday(10)
-    const made = await as(coach)('events.create', {
+    const made = await as(coach)(createEvent, { body: { locationName: 'Rally Park',
       kind: 'camp', title: 'Winter Camp', audience: 'all', methods: ['venmo'], capacity: 10,
       schedule: { startDate, endDate: addDays(startDate, 2), startTime: '09:00', endTime: '12:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 24000 }],
-    } as never)
-    await as(coach)('events.publish', { eventId: made.event.id })
-    const optionId = (await as(coach)('events.get', { eventId: made.event.id })).options[0].id
+    } })
+    await as(coach)(publishEvent, { path: { eventId: made.event.id } })
+    const optionId = (await as(coach)(getHostedEvent, { path: { eventId: made.event.id } })).options[0].id
     const maya = await makeUser('Maya Chen')
-    const signed = await as(maya)('events.register', { eventId: made.event.id, photoConsent: true, method: 'venmo', requestId: 'req-cal-origin', entries: [{ playerId: maya.playerId, optionId }] })
+    const signed = await as(maya)(registerForEvent, { path: { eventId: made.event.id }, body: { photoConsent: true, method: 'venmo', entries: [{ playerId: maya.playerId, optionId }] } })
     const id = signed.registrations[0].id
     const from = `/calendar?view=month&date=${startDate}`
     expect(backOf(await detail(RegistrationPage, maya.userId, id, { from }))).toEqual({ href: from, label: 'Calendar' })

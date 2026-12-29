@@ -92,6 +92,11 @@ struct WaitlistRequestsTests {
         #expect(place.player.name == "Maya Chen" && place.offerExpiresAt != nil)
     }
 
+    @Test func aSpotThatOpenedSaysUntilWhenItIsHeld() throws {
+        let until = try #require(VamoJSON.parseDate("2026-12-31T17:00:00.000Z"))
+        #expect(WaitPlaceLogic.openedLine(until: until, timeZone: "America/Los_Angeles") == "A spot opened · held until Thu, Dec 31 at 9 AM")
+    }
+
     @Test func theOfferedPlaceDecodesItsPayOptions() throws {
         let place = try VamoJSON.decoder().decode(WaitPlace.self, from: Data("""
         {"bookingId":"bkg_lee","version":"v_l1","sessionId":"ses_1","title":"Saturday Match Play",

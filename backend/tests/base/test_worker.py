@@ -32,6 +32,7 @@ async def test_two_runners_run_the_job_exactly_once(database: db.Db, monkeypatch
     async def counting(name: str) -> dict:
         nonlocal calls
         calls += 1
+        await asyncio.sleep(0.3)
         return await real(name)
 
     monkeypatch.setattr(worker, "run_job", counting)

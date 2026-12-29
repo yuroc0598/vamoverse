@@ -48,19 +48,6 @@ async def ensure_series_chat(t: Db, offering: Any, *, stamp: bool = True) -> str
     return thread_id
 
 
-async def backfill_series_chats(db: Db) -> int:
-    rows = await db.query(repo.OFFERINGS_WITHOUT_SERIES)
-    made = 0
-    for offering in rows:
-        async with tx() as t:
-            found: Any = await maybe_one(t, repo.SERIES_FIND, [offering["id"]])
-            if found:
-                continue
-            await ensure_series_chat(t, offering, stamp=False)
-            made += 1
-    return made
-
-
 async def _ensure_date_chat(t: Db, offering: Any, session: Any) -> tuple[str, bool]:
     found: Any = await maybe_one(t, repo.SESSION_CHAT_FIND, [session["id"]])
     if found:

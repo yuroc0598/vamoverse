@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import { createElement, type ReactElement } from 'react'
 import { LogOut } from 'lucide-react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { addJunior } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 import { serializeErrors } from '../helpers/rsc-serialize'
 
@@ -49,8 +49,8 @@ function clientNames(): Set<string> {
 const client = { client: clientNames() }
 
 async function settingsTree(userId: string): Promise<ReactElement> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return (await (SettingsPage as () => Promise<ReactElement>)())
 }
 
@@ -69,7 +69,7 @@ describe('/settings crosses the real RSC serializer', () => {
     ['a player', () => makeUser('Maya Chen')],
     ['a parent with a child', async () => {
       const dave = await makeUser('Dave Kim')
-      await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
+      await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } })
       return dave
     }],
     ['a paid hitter', () => makeProvider('Sam Shultz', { coaching: false, hitting: true })],
@@ -81,8 +81,8 @@ describe('/settings crosses the real RSC serializer', () => {
 
   it.each(['settings/profile', 'settings/notifications', 'settings/privacy', 'settings/password', 'settings/delete', 'settings/legal', 'settings/calendar', 'help'])('serializes the %s page a Settings row opens, with no error', async (path) => {
     const actor = await makeUser('Maya Chen')
-    const s = await createSession(db, actor.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(actor.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const { default: page } = await import(/* @vite-ignore */ `@/app/(app)/${path}/page`)
     expect(await serializeErrors(await page({ searchParams: Promise.resolve({}) }), client)).toEqual([])
   })

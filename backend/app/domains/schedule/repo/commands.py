@@ -18,20 +18,14 @@ MOVE_FROM_SQL = "SELECT starts_at AS \"startsAt\" FROM sessions WHERE id = $1 AN
 
 MOVE_START_SQL = 'SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1'
 
-MOVE_FIRST_SQL = "SELECT s.id, s.starts_at AS \"startsAt\", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz ORDER BY s.starts_at LIMIT 1"
 
-
-def move_ids_sql(from_start: bool) -> str:
-    return "SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz" + (
-        " AND starts_at >= $3::timestamptz" if from_start else ""
+def move_dates_sql(from_start: bool) -> str:
+    return (
+        "SELECT id, starts_at AS \"startsAt\" FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz"
+        + (" AND starts_at >= $3::timestamptz" if from_start else "")
+        + " ORDER BY starts_at"
     )
 
-
-MOVE_SAME_SQL = (
-    "SELECT s.starts_at AS \"startsAt\", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1 AND s.status = 'scheduled'"
-)
-
-CANCELLED_IDS_SQL = "SELECT id FROM sessions WHERE id = ANY($1) AND status = 'cancelled'"
 
 SERIES_ROW_SQL = """SELECT o.id, o.title, o.kind, o.description, o.visibility, o.timezone, o.start_time::text AS "startTime", o.repeat_weekdays AS "repeatWeekdays",
            o.price_cents AS "priceCents", o.capacity, o.audience, o.status, o.provider_id AS "providerId",

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, startThread, blockThread, sendMessage } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -40,20 +40,21 @@ async function world() {
   await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [coach.userId, ALEX])
   await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [maya.userId, MAYA])
   const series = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 10 })
-  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
-  await as(maya)('messages.send', { threadId: direct, body: 'See you Saturday' })
-  await as(coach)('messages.send', { threadId: direct, body: 'Great, bring water' })
-  const group = (await as(coach)('messages.start', { offeringId: series.offering.id })).threadId
-  await as(coach)('messages.send', { threadId: group, body: 'Welcome to the clinic' })
+  await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  await db.query(`DELETE FROM messages WHERE kind <> 'text'`)
+  const direct = (await as(maya)(startThread, { body: { providerId: coach.providerId } })).threadId
+  await as(maya)(sendMessage, { path: { threadId: direct }, body: { body: 'See you Saturday' } })
+  await as(coach)(sendMessage, { path: { threadId: direct }, body: { body: 'Great, bring water' } })
+  const group = (await as(coach)(startThread, { body: { offeringId: series.offering.id } })).threadId
+  await as(coach)(sendMessage, { path: { threadId: group }, body: { body: 'Welcome to the clinic' } })
   const slug = (await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE user_id = $1`, [coach.userId]))[0].slug
   const handle = (await db.query<{ username: string }>(`SELECT username FROM users WHERE id = $1`, [maya.userId]))[0].username
   return { coach, maya, direct, group, slug, handle }
 }
 
 async function render(userId: string, page: (p: never) => Promise<unknown>, id: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await page({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never)) as ReactElement)
 }
 const thread = (userId: string, id: string) => render(userId, ThreadPage as never, id)
@@ -78,7 +79,7 @@ describe('1:1 header', () => {
 
   it('keeps the handle and omits the portrait link for a blocked peer', async () => {
     const w = await world()
-    await as(w.coach)('messages.block', { threadId: w.direct })
+    await as(w.coach)(blockThread, { path: { threadId: w.direct } })
     const header = headerOf(await thread(w.maya.userId, w.direct))
     expect(header).toContain('Alex Rivera')
     expect(header).toMatch(/@[a-z0-9-]{3,}/)
@@ -120,7 +121,7 @@ describe('1:1 messages', () => {
 
   it('drops the peer art and link on messages once either side blocked, keeping name and time', async () => {
     const w = await world()
-    await as(w.coach)('messages.block', { threadId: w.direct })
+    await as(w.coach)(blockThread, { path: { threadId: w.direct } })
     const [mine, theirs] = rows(await thread(w.maya.userId, w.direct))
     expect(mine).not.toContain(MAYA)
     expect(theirs).toContain('Alex Rivera')
@@ -147,7 +148,7 @@ describe('1:1 messages', () => {
 describe('own messages carry no author label', () => {
   it('drops Me above own 1:1 and group bubbles while keeping the time, other authors, and the group portrait only', async () => {
     const w = await world()
-    await as(w.maya)('messages.send', { threadId: w.group, body: 'Count me in' })
+    await as(w.maya)(sendMessage, { path: { threadId: w.group }, body: { body: 'Count me in' } })
     const direct = rows(await thread(w.maya.userId, w.direct))
     const ownDirect = direct.find((r) => r.includes('See you Saturday'))!
     expect(ownDirect).not.toMatch(/>Me</)
@@ -179,7 +180,7 @@ describe('Book at the top of the 1:1 chat', () => {
     const coachInfo = await info(w.coach.userId, w.direct)
     expect(coachInfo).not.toContain('data-log="chat.book"')
     expect(coachInfo).not.toContain('Invite to')
-    await as(w.coach)('messages.block', { threadId: w.direct })
+    await as(w.coach)(blockThread, { path: { threadId: w.direct } })
     const blocked = await thread(w.maya.userId, w.direct)
     expect(blocked).not.toContain('data-log="chat.book"')
     const group = await thread(w.coach.userId, w.group)
@@ -208,7 +209,7 @@ describe('Settings header', () => {
 
   it('omits the photo for a blocked peer', async () => {
     const w = await world()
-    await as(w.coach)('messages.block', { threadId: w.direct })
+    await as(w.coach)(blockThread, { path: { threadId: w.direct } })
     const html = await settings(w.maya.userId, w.direct)
     expect(html).toContain('Alex Rivera')
     expect(html).not.toContain(ALEX)

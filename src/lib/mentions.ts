@@ -100,9 +100,6 @@ const LABEL_MAX = 120
 const SPANS_MAX = 500
 const unsafeLabel = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/
 
-export const projectedSpans = (source: unknown): unknown =>
-  source && typeof source === 'object' && 'mentionSpans' in source ? (source as { mentionSpans?: unknown }).mentionSpans : undefined
-
 export function mentionSegments(body: string, spans: unknown): MentionSegment[] {
   const neutral = [{ text: body, mention: false }]
   if (!Array.isArray(spans) || !spans.length || spans.length > SPANS_MAX) return neutral

@@ -20,8 +20,6 @@ export function scopedModel(model: DayModel, scope: DayScopeKey): DayModel {
   return { ...model, items, busy: [], availability: { ...model.availability, spans: [] } }
 }
 
-export const confirmedTeaching = (item: GridItem): boolean => item.kind !== 'busy' && !item.cancelled && item.side === 'teach' && item.state === 'confirmed'
-
 const GRID_FILL: Partial<Record<GridItem['kind'], string>> = {
   lesson: GRID.lesson, group: GRID.group, hitting: GRID.hitting, camp: GRID.camp, tournament: GRID.tournament,
 }

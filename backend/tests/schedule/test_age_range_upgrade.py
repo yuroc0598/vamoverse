@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from app.core import clock, db
 from app.migrate import MIGRATIONS, migrate, read_files
-from app.shared.age_range import age_range_label
 from tests import world
 
 UPGRADE = "0211_age_min_one.sql"
@@ -43,7 +42,6 @@ async def test_old_all_ages_stays_all_ages_and_every_real_limit_stays(database: 
     assert after["All ages, both ends set"] == (None, None, "all")
     assert after["All ages, only the lower end"] == (None, None, "all")
     assert {title: after[title] for title in list(OLD)[2:]} == dict(list(OLD.items())[2:])
-    assert [age_range_label(*after[title][:2]) for title in list(OLD)[:4]] == ["All ages", "All ages", "5–12", "7–18+"]
 
 
 async def test_a_four_year_old_can_still_book_an_old_all_ages_class(database: db.Db) -> None:
@@ -66,4 +64,3 @@ async def test_five_and_older_set_after_the_upgrade_is_never_cleared(database: d
     assert await _ages() == kept
     assert await migrate(read_files(MIGRATIONS)) == []
     assert await _ages() == kept
-    assert age_range_label(5, None) == "5–18+"

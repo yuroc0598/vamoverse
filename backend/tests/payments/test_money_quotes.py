@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
-from app.domains.payments.service.quotes import build_money_quote, check_money_quote
+from app.domains.payments.service.quote_core import build_money_quote, check_money_quote
 
 
 def test_quote_check_passes_when_nothing_changed() -> None:

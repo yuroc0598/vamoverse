@@ -19,15 +19,6 @@ from app.domains.events.service.views import list_options
 from app.domains.payments.schemas import QuoteWish
 from app.domains.payments.service.direct import pay_note, pay_note_many
 from app.domains.payments.service.orders import fee_shares
-from app.domains.payments.service.quote_core import (
-    MoneyQuote,
-    MoneyQuoteCheck,
-    MoneyQuoteInputs,
-    build_money_quote,
-    check_money_quote,
-    money_quote_version,
-    verify_checkout_quote,
-)
 from app.domains.schedule.service.sessions import require_session
 from app.shared.fees import processing_fee_cents
 from app.shared.format import format_money, name_list
@@ -37,8 +28,6 @@ from app.shared.wording import FEE_COPY
 if TYPE_CHECKING:
     from app.domains.bookings.types import QuoteAsk
     from app.domains.payments.schemas import Quote
-
-__all__ = ["MoneyQuote", "MoneyQuoteCheck", "MoneyQuoteInputs", "build_money_quote", "check_money_quote", "money_quote_version", "verify_checkout_quote"]
 
 
 def _lesson_fee_total(per_kid: QuoteAsk, session: Any, repeat: bool, card: bool) -> int:

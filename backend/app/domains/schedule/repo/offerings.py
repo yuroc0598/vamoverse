@@ -61,7 +61,6 @@ INSERT_OFFERING_SQL = """INSERT INTO offerings (id, provider_id, kind, title, de
          repeat_every_weeks, end_date, level_tiers, card_timing, age_min, age_max)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)"""
 
-OFFERING_SESSION_IDS_SQL = "SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at"
 
 GENERATED_IDS_SQL = "SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz ORDER BY starts_at"
 

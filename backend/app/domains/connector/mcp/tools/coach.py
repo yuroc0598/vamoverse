@@ -22,27 +22,6 @@ from app.domains.connector.mcp.tools.coach_schemas import ObjectSchema
 if TYPE_CHECKING:
     from app.domains.connector.types import McpToolAuth, McpToolDeps
 
-draft_input: ObjectSchema = schemas.draft_input
-
-send_input: ObjectSchema = schemas.send_input
-
-schedule_list_input: ObjectSchema = schemas.schedule_list_input
-
-open_slots_input: ObjectSchema = schemas.open_slots_input
-
-empty_input: ObjectSchema = schemas.empty_input
-
-hours_block_input: ObjectSchema = schemas.hours_block_input
-
-availability_set_input: ObjectSchema = schemas.availability_set_input
-
-time_add_input: ObjectSchema = schemas.time_add_input
-
-time_block_input: ObjectSchema = schemas.time_block_input
-
-lesson_create_input: ObjectSchema = schemas.lesson_create_input
-
-lesson_reschedule_input: ObjectSchema = schemas.lesson_reschedule_input
 
 COACH_AVAILABILITY_SET_DESC = (
     "REPLACES THE WHOLE WEEK: save your bookable weekly hours (weekday, start/end HH:MM, court per block) plus gap 0/15/30 min. Returns hours before and after."
@@ -63,19 +42,6 @@ coach_tool_roles: dict[str, list[str]] = {
     "coach_time_block": ["coach"],
 }
 
-coach_tool_commands: dict[str, str] = {
-    "coach_schedule_list": "sessions.list",
-    "coach_students_list": "clients.list",
-    "coach_open_slots": "availability.days",
-    "coach_messages_list": "messages.threads",
-    "coach_message_draft": "messages.read",
-    "coach_message_send": "messages.send",
-    "coach_availability_set": "hours.set",
-    "coach_lesson_create": "offerings.create",
-    "coach_lesson_reschedule": "sessions.move",
-    "coach_time_add": "availability.add",
-    "coach_time_block": "availability.block",
-}
 
 _COACH_RUNNERS: dict[str, Any] = {
     "coach_schedule_list": coach_schedule_list,

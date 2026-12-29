@@ -5,12 +5,12 @@ from typing import TYPE_CHECKING
 import pytest
 from pydantic import ValidationError
 
-from app.commands.input_errors import invalid_input
+from app.api.errors import wrong_input
 from app.core import db
 from app.core.db import tx
 from app.core.errors import AppError
 from app.core.paging import PageRequest
-from app.domains.chat.inputs import StartInput
+from app.domains.chat.schemas import StartThread
 from app.domains.chat.service import mentions, person_spans, updates
 from app.domains.chat.service.reading import list_messages, thread_locations
 from app.domains.chat.service.sending import send_message
@@ -35,12 +35,11 @@ if TYPE_CHECKING:
 def test_start_empty_booking_id_with_extras_blames_booking_id() -> None:
     values = {"bookingId": "", "userId": "usr_a027c596bcd94efd866c3607dcdf6ba7"}
     try:
-        StartInput.model_validate(values)
+        StartThread.model_validate(values)
     except ValidationError as error:
-        body = invalid_input(error, values).body()["error"]
+        body = wrong_input(error).body()["error"]
         assert body["details"]["field"] == "bookingId"
-        assert list(body["details"]["fieldErrors"]) == ["bookingId"]
-        assert len(body["details"]["formErrors"]) == 1
+        assert [field["path"] for field in body["details"]["fields"]] == ["bookingId"]
     else:
         raise AssertionError("bookingId '' with extras parsed")
 

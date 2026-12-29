@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { databaseAt } from '../../scripts/local-settings'
 import { groupIsOurs, othersRunning, ownerOf, runsScript } from '../../scripts/port-owner'
+import { PYTHON } from '../../scripts/python'
 import { AppFolder } from '../setup/app-folder'
 
 const FILES = readdirSync('db/migrations').filter((name) => name.endsWith('.sql')).sort()
@@ -46,6 +47,16 @@ async function listener(folder: string, port: number, title = 'node') {
 
 beforeEach(() => {
   app = new AppFolder(resolve('e2e-results'))
+  app.write('backend/run.sh', `#!/bin/bash
+cd "$(dirname "$0")"
+case "$1" in
+  migrate) exec ${PYTHON} -m app.migrate ;;
+  seed) exit 0 ;;
+  *) echo "the server gets $DATABASE_URL"; exit 3 ;;
+esac
+`)
+  chmodSync(app.at('backend/run.sh'), 0o755)
+  symlinkSync(resolve('backend/app'), app.at('backend/app'))
   app.program('ps', `for word in "$@"; do case "$word" in *=*,*) echo "a Mac takes everything after the first = as the heading" >&2; exit 64;; esac; done\nexec ${PS} "$@"`)
   app.write('tsconfig.json', JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'esnext', moduleResolution: 'bundler', esModuleInterop: true, paths: { '@/*': ['../../src/*'] } } }))
 })
@@ -158,11 +169,7 @@ describe('this folder’s database', () => {
     return { ...(found as { migrations: number; people: string | null }), ...seen }
   }
 
-  const startApp = async (env: Record<string, string> = {}) => {
-    app.write('backend/run.sh', '#!/bin/bash\necho "the server gets $DATABASE_URL"; exit 3')
-    chmodSync(app.at('backend/run.sh'), 0o755)
-    return script('dev', { PORT: String(await freePort()), API_PORT: String(await freePort()), ...env }).ended
-  }
+  const startApp = async (env: Record<string, string> = {}) => script('dev', { PORT: String(await freePort()), API_PORT: String(await freePort()), ...env }).ended
   const at = (port: number) => `postgres://postgres@127.0.0.1:${port}/postgres`
 
   it('is used where it already runs, also if there’s no .env.local yet', async () => {
@@ -194,7 +201,6 @@ describe('this folder’s database', () => {
   it('gets the port the terminal asks for, and a missing .env.local is made with it', async () => {
     migrations(FILES.slice(0, 3))
     const port = await portForDatabases()
-    app.write('scripts/seed.ts', '')
     const { text } = await startApp({ DEV_DB_PORT: String(port) })
     expect(text).toContain(`the server gets ${at(port)}`)
     expect(app.read('.env.local')).toContain(`DATABASE_URL=${at(port)}\n`)

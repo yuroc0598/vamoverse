@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
-import { cameFromFind, cardHref, FIND_ORIGIN, playerHref, type FindCard } from '@/lib/find-r4'
+import { cardHref, FIND_ORIGIN, playerHref, type FindCard } from '@/lib/find-r4'
 
 describe('Find marks only its session rows and provider players as coming from Find', () => {
   it('appends the one fixed marker to session cards and provider players and leaves events, adult players and unsafe ids alone', () => {
@@ -11,11 +11,6 @@ describe('Find marks only its session rows and provider players as coming from F
     for (const id of ['../admin', 'a b', '', 'a'.repeat(81), 'x?from=/money', 'x/y']) expect(cardHref(at(id)), id).toBeNull()
     expect(playerHref({ target: { kind: 'provider', slug: 'alex-coach', userId: null, href: '/p/alex-coach' } } as never)).toBe('/p/alex-coach?from=%2Ffind')
     expect(playerHref({ target: { kind: 'adult', slug: null, userId: 'usr_abc123', href: '/players/usr_abc123' } } as never)).toBe('/players/usr_abc123')
-  })
-
-  it('accepts exactly /find as the origin and nothing else', () => {
-    expect(cameFromFind('/find')).toBe(true)
-    for (const bad of [undefined, null, '', '/find?x=1', '/find/', '/findx', '/Find', 'find', ' /find', '/find ', '//find', '//evil.example', 'https://evil.example/find', '/calendar', '/money', '/sessions/ses_1', ['/find'], ['/find', '/find'], ['/find', '/money'], 5, {}]) expect(cameFromFind(bad), String(JSON.stringify(bad))).toBe(false)
   })
 
   it('reads the marker only on the public session page, through the existing component, and leaves every other control alone', () => {

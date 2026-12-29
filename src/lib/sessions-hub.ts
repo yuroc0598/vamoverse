@@ -111,10 +111,6 @@ export interface PlayBooking {
   session: { providerName: string; kind: OfferingKind; startsAt: string | Date; endsAt: string | Date; timezone: string; title?: string }
 }
 
-export function playHubRow(b: PlayBooking, now: number): HubRow {
-  return playHubRows([b], now)[0]
-}
-
 export const firstName = (name: string): string => name.trim().split(/\s+/)[0] || name
 
 export function playHubRows(list: PlayBooking[], now: number): HubRow[] {

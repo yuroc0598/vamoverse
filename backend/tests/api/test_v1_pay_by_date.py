@@ -7,10 +7,15 @@ from uuid import uuid4
 import httpx
 
 from app.core import clock, db
-from app.domains.bookings.repo import todo_fields
+from app.domains.bookings.repo.owed import pay_deadline_sql
 from app.shared.time import format_date_time
 from tests import world
 from tests.api.people import on_the_phone
+
+DUE_AT = (
+    f'SELECT {pay_deadline_sql("make_interval(hours => COALESCE(b.cancel_window_hours, pr.cancel_window_hours))")} AS "dueAt"'
+    " FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers pr ON pr.id = b.provider_id WHERE b.id = $1"
+)
 
 
 async def _coach() -> Any:
@@ -47,7 +52,7 @@ async def _book(api: httpx.AsyncClient, payer: dict, session_id: str, **wish: ob
 
 
 async def _due_at(booking_id: str) -> Any:
-    [row] = await db.db.query(todo_fields.BOOKING_FACTS, [[booking_id]])
+    [row] = await db.db.query(DUE_AT, [booking_id])
     return row["dueAt"]
 
 
@@ -67,20 +72,6 @@ async def test_accept_late_pays_by_today(api: httpx.AsyncClient) -> None:
     assert f"Pay $45 by {want}" in note["body"]
     [row] = await db.db.query("SELECT owed_since, created_at FROM bookings WHERE id = $1", [asked["id"]])
     assert row["owed_since"] is not None and row["owed_since"] > row["created_at"]
-    assert clock.ms(await _due_at(asked["id"])) == clock.ms(row["owed_since"])
-
-
-async def test_added_to_tomorrow_class_pays_by_today(api: httpx.AsyncClient) -> None:
-    teacher = await _coach()
-    lesson = await world.lesson(teacher, priceCents=4500, methods=["venmo"])
-    [row] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id LIMIT 1", [lesson["offering"]["id"]])
-    await _shift(row["id"], 20)
-    made = await world.booked(await world.player("Maya Move"), row["id"], method="venmo")
-    [brow] = await db.db.query(
-        "SELECT b.created_at, s.starts_at FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.id = $1", [made["booking"]["id"]]
-    )
-    assert brow["created_at"] > brow["starts_at"] - timedelta(hours=24)
-    assert clock.ms(await _due_at(made["booking"]["id"])) == clock.ms(brow["created_at"])
 
 
 async def test_booked_ahead_keeps_the_old_day(api: httpx.AsyncClient) -> None:

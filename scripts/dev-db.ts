@@ -68,26 +68,29 @@ async function open(folder: string): Promise<PGlite> {
   return db
 }
 
+async function runServer(word: string): Promise<boolean> {
+  const child = spawn('backend/run.sh', [word], { stdio: ['ignore', 'inherit', 'inherit'], env: { LOG_LEVEL: 'warn', ...fileSettings(), ...process.env } })
+  const before = close
+  close = async () => { child.kill('SIGTERM'); await before() }
+  const code = await new Promise((done) => child.on('exit', done))
+  close = before
+  return code === 0
+}
+
 async function serve(db: PGlite, port: number): Promise<{ stop(): Promise<void>; applied: string[] }> {
+  const applied = await waitingIn(db)
   const server = new PGLiteSocketServer({ db, port, host: '127.0.0.1', maxConnections: 20 })
   await server.start()
   close = async () => { await server.stop(); await db.close() }
-  const { migrate } = await import('@/server/migrate')
-  const { closeDb } = await import('@/server/db')
-  const applied = await migrate()
-  await closeDb()
+  if (!(await runServer('migrate'))) throw new Error('The database couldn’t be updated, see the lines above.')
   return { applied, stop: () => server.stop() }
 }
 
 async function addTestPeople(): Promise<boolean> {
   console.log('▶ adding the test people')
-  const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/seed.ts'], { stdio: ['ignore', 'inherit', 'inherit'], env: { ...fileSettings(), ...process.env } })
-  const before = close
-  close = async () => { child.kill('SIGTERM'); await before() }
-  const code = await new Promise((done) => child.on('exit', done))
-  close = before
-  if (code !== 0 && !closing) console.log('! The test people weren’t added, see the lines above. The app starts without them.')
-  return code === 0
+  const added = await runServer('seed')
+  if (!added && !closing) console.log('! The test people weren’t added, see the lines above. The app starts without them.')
+  return added
 }
 
 async function makeData(port: number, withPeople: boolean): Promise<void> {

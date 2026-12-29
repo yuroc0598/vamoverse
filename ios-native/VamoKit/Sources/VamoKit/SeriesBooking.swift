@@ -59,6 +59,7 @@ public enum SeriesWords {
 
     public static func legacy(mine: String?, child: String?) -> String? {
         switch mine {
+        case "offered": return "A spot opened for \(child ?? "you")"
         case "booked": return child.map { "\($0) is in" } ?? "You’re booked"
         case "waitlisted": return "On the waitlist"
         case "invited": return "Invited"

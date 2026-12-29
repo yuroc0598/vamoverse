@@ -968,19 +968,24 @@ struct OfferingForm<Header: View>: View {
                 result = isNew ? try await api.run(.createOffering, request) : try await api.run(move ? .moveOffering : .updateOffering, request)
                 session.dataChanged()
             } catch {
-                if error.reason == "move_needed" {
-                    do throws(APIError) {
-                        let text = try await api.run(.previewMoveOffering, request).text
+                guard error.reason == "move_needed" else {
+                    send(failed: error, request)
+                    return
+                }
+                do throws(APIError) {
+                    let preview = try await api.run(.previewMoveOffering, request)
+                    guard preview.affected.isEmpty else {
                         moveRequest = request
-                        movePrompt = text
-                        return
-                    } catch {
-                        send(failed: error, request)
+                        movePrompt = preview.text
                         return
                     }
+                    overlapMove = true
+                    result = try await api.run(.moveOffering, request)
+                    session.dataChanged()
+                } catch {
+                    send(failed: error, request)
+                    return
                 }
-                send(failed: error, request)
-                return
             }
             finish(result, isNew: isNew)
         }

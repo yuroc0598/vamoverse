@@ -1,10 +1,11 @@
 "use client"
 import { useEffect, useRef, useState } from 'react'
+import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { GAP_HOURS, GAP_STEPS, GapController, type GapSnapshot, type GapView } from '@/lib/calendar-gap'
 import { useRefreshBehind } from '@/lib/client/refresh-behind'
 import { GAP_WHEELS_COPY as C } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { sendGap } from '../../../calendar/gap/gap-choice'
+import { gapCalls } from '@/lib/client/calendar-gap'
 
 export function gapText(total: number): string {
   if (total === 0) return C.none
@@ -30,8 +31,8 @@ function Wheel({ label, unit, options, value, disabled, onPick }: {
 }) {
   const refs = useRef(new Map<number, HTMLButtonElement>())
   useEffect(() => {
-    refs.current.get(value)?.scrollIntoView({ block: 'center' })
-  }, [value])
+    if (!disabled) refs.current.get(value)?.scrollIntoView({ block: 'center' })
+  }, [value, disabled])
   return (
     <div role="listbox" aria-label={label} className="h-[180px] flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div aria-hidden="true" className="h-[72px]" />
@@ -86,7 +87,7 @@ export function GapWheels({ initial, today, chatBoundary, session }: {
   initial: GapSnapshot; today: string; chatBoundary: string | null; session: boolean
 }) {
   const [view, setView] = useState<GapView>({ snapshot: initial, phase: 'idle', note: null })
-  const [controller] = useState(() => new GapController(initial, today, chatBoundary, sendGap, setView))
+  const [controller] = useState(() => new GapController(initial, today, chatBoundary, gapCalls, setView))
   useEffect(() => {
     controller.open()
     return () => controller.close()
@@ -113,6 +114,9 @@ export function GapWheels({ initial, today, chatBoundary, session }: {
         <p role={view.note.tone === 'error' || view.note.tone === 'conflict' ? 'alert' : 'status'} className="px-1 text-[13px] text-emerald-pearl-readable">
           {view.note.text}
         </p>
+      )}
+      {view.phase === 'unconfirmed' && (
+        <button type="button" onClick={() => void controller.check().then(saved)} className="flex min-h-11 items-center px-1 text-[15px] font-semibold text-emerald-pearl-emerald-green">{COACH_CALENDAR_COPY.gapCheck}</button>
       )}
     </div>
   )

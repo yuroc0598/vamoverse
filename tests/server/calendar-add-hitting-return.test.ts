@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
 import { addDays, todayIn } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { makeProvider } from '../helpers/factories'
@@ -45,8 +45,8 @@ function findDeep(node: unknown, match: (el: Node) => boolean, out: Node[] = [])
 }
 
 async function signIn(userId: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 async function calendar(userId: string, params: Record<string, string>) {
   await signIn(userId)

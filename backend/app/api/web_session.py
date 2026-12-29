@@ -10,9 +10,6 @@ from app.core import clock, settings
 if TYPE_CHECKING:
     from app.domains.accounts.types import AuthSession
 
-WEB_SECONDS = 30 * 24 * 60 * 60
-SESSION_COMMANDS = frozenset({"auth.verifyCode", "auth.verifyIntentCode", "auth.completeSignUp", "auth.completeReset", "auth.signIn", "auth.refresh"})
-
 
 def web_cookie_name() -> str:
     return "__Host-vamo_session" if settings.is_production() else "vamo_session"
@@ -20,10 +17,6 @@ def web_cookie_name() -> str:
 
 def is_browser(request: Request) -> bool:
     return bool(request.headers.get("origin"))
-
-
-def session_of(name: str, result: Any) -> dict[str, Any] | None:
-    return result.get("session") if name in SESSION_COMMANDS and isinstance(result, dict) else None
 
 
 def _set(response: Response, value: str, max_age: int) -> None:

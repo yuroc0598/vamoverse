@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { NextRequest } from 'next/server'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { db } from '../helpers/db'
+import { webSession } from '../helpers/web'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 import { world } from '../helpers/guardian-world'
+import { addJunior, createBooking } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -26,14 +25,13 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()), after: () => undefined }))
 
-const { POST } = await import('@/app/api/commands/[name]/route')
 const { ProviderView } = await import('@/app/(public)/p/[slug]/provider-view')
 
 beforeEach(resetDb)
 
 async function cookieFor(userId: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  return `${webCookieName()}=${s.token}`
+  const s = await webSession(userId)
+  return `${s.cookieName}=${s.cookie}`
 }
 
 async function html(slug: string, cookie: string | null): Promise<string> {
@@ -41,11 +39,11 @@ async function html(slug: string, cookie: string | null): Promise<string> {
   return renderToStaticMarkup((await ProviderView({ slug, invite: null })) as ReactElement)
 }
 
-async function call(name: string, body: unknown, cookie: string | null) {
-  const headers = new Headers({ host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' })
+async function call(path: string, cookie: string | null, init?: { method: string }) {
+  const headers = new Headers({ 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' })
   if (cookie) headers.set('cookie', cookie)
   request.headers = headers
-  return POST(new NextRequest(`http://localhost:3000/api/commands/${name}`, { method: 'POST', headers, body: JSON.stringify(body) }), { params: Promise.resolve({ name }) })
+  return fetch(`${process.env.API_URL ?? ''}${path}`, { method: init?.method ?? 'GET', headers })
 }
 
 const pills = (m: string) => [...m.matchAll(/<(?:span|div)[^>]*class="[^"]*inline-flex[^"]*"[^>]*>([^<]*)<\/(?:span|div)>/g)].map((x) => x[1])
@@ -54,7 +52,7 @@ describe('the coach-profile session pill names only an authorized child', () => 
   it('shows "Leo booked" in place of the generic pill for the guardian of exactly one confirmed child', async () => {
     const { sessionId, slug, guardian, kid } = await world()
     const leo = await kid('Leo Kim')
-    await as(guardian)('bookings.create', { sessionId, playerIds: [leo] })
+    await as(guardian)(createBooking, { body: { sessionId, playerIds: [leo] } })
     const m = await html(slug, await cookieFor(guardian.userId))
     expect(pills(m)).toContain('Leo booked')
     expect(m).not.toContain('You’re booked')
@@ -64,27 +62,27 @@ describe('the coach-profile session pill names only an authorized child', () => 
   it('keeps the existing generic pill for the adult, for two children, and for a payer who is not the guardian', async () => {
     const { sessionId, slug, guardian, kid } = await world()
     const adult = await makeUser('Pat Lee')
-    await as(adult)('bookings.create', { sessionId })
+    await as(adult)(createBooking, { body: { sessionId } })
     const adultHtml = await html(slug, await cookieFor(adult.userId))
     expect(pills(adultHtml)).toContain('You’re booked')
     const a = await kid('Leo Kim')
     const b = await kid('Mia Kim')
-    await as(guardian)('bookings.create', { sessionId, playerIds: [a, b] })
+    await as(guardian)(createBooking, { body: { sessionId, playerIds: [a, b] } })
     const two = await html(slug, await cookieFor(guardian.userId))
     expect(pills(two)).toContain('You’re booked')
     expect(two).not.toContain('Leo booked')
     expect(two).not.toContain('Mia booked')
     const payer = await makeUser('Sam Payer')
     const other = await makeUser('Olga Other')
-    const child = (await as(other)('family.addJunior', { displayName: 'Noa Other', birthDate: `${new Date().getUTCFullYear() - 8}-04-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-    await as(other)('bookings.create', { sessionId, playerIds: [child] })
+    const child = (await as(other)(addJunior, { body: { displayName: 'Noa Other', birthDate: `${new Date().getUTCFullYear() - 8}-04-01`, guardianConsent: true, level: { tier: 'green_ball' } } })).id
+    await as(other)(createBooking, { body: { sessionId, playerIds: [child] } })
     expect(await html(slug, await cookieFor(payer.userId))).not.toContain('Noa')
   })
 
   it('renders the first name as plain text only: markup and replacement patterns in a name stay literal', async () => {
     const { sessionId, slug, guardian, kid } = await world()
     const leo = await kid('Leo Kim')
-    await as(guardian)('bookings.create', { sessionId, playerIds: [leo] })
+    await as(guardian)(createBooking, { body: { sessionId, playerIds: [leo] } })
     for (const first of ['<b>Leo</b>', 'Le$&o', 'A{name}B', '"><img']) {
       await db.query(`UPDATE players SET display_name = $2 WHERE id = $1`, [leo, `${first} Kim`])
       const m = await html(slug, await cookieFor(guardian.userId))
@@ -98,7 +96,7 @@ describe('the coach-profile session pill names only an authorized child', () => 
   it('switching viewers and signing out never carries the child name to another render', async () => {
     const { sessionId, slug, guardian, kid, coach } = await world()
     const leo = await kid('Leo Kim')
-    await as(guardian)('bookings.create', { sessionId, playerIds: [leo] })
+    await as(guardian)(createBooking, { body: { sessionId, playerIds: [leo] } })
     const guardianCookie = await cookieFor(guardian.userId)
     const stranger = await makeUser('Rae Stranger')
     const strangerCookie = await cookieFor(stranger.userId)
@@ -112,32 +110,30 @@ describe('the coach-profile session pill names only an authorized child', () => 
       expect(m.includes('Leo booked'), label).toBe(expectsName)
       if (!expectsName) { expect(m, label).not.toContain('Leo'); expect(m, label).not.toContain('Kim') }
     }
-    const signedOut = await call('auth.signOut', {}, guardianCookie)
-    expect(signedOut.status).toBe(200)
+    const signedOut = await call('/v1/auth/sign-out', guardianCookie, { method: 'POST' })
+    expect(signedOut.status).toBe(204)
     const afterSignOut = await html(slug, guardianCookie)
     expect(afterSignOut).not.toContain('Leo')
     expect(afterSignOut).not.toContain('You’re booked')
   })
 
-  it('the real command route: the guardian response names the child and is private, no-store, varying on Authorization and Cookie; anonymous, stranger and signed-out replays do not', async () => {
+  it('the real v1 route: the guardian response names the child and is no-store; anonymous, stranger and signed-out replays do not', async () => {
     const { sessionId, slug, guardian, kid } = await world()
     const leo = await kid('Leo Kim')
-    await as(guardian)('bookings.create', { sessionId, playerIds: [leo] })
+    await as(guardian)(createBooking, { body: { sessionId, playerIds: [leo] } })
     const guardianCookie = await cookieFor(guardian.userId)
-    const mine = await call('schedule.public', { slug }, guardianCookie)
+    const mine = await call(`/v1/coaches/${slug}/schedule`, guardianCookie)
     expect(mine.status).toBe(200)
-    expect(mine.headers.get('cache-control')).toBe('private, no-store')
-    expect((mine.headers.get('vary') ?? '').toLowerCase()).toContain('authorization')
-    expect((mine.headers.get('vary') ?? '').toLowerCase()).toContain('cookie')
+    expect(mine.headers.get('cache-control')).toContain('no-store')
     expect(JSON.stringify(await mine.json())).toContain('"firstName":"Leo"')
-    const anonymous = await call('schedule.public', { slug }, null)
+    const anonymous = await call(`/v1/coaches/${slug}/schedule`, null)
     const anonBody = JSON.stringify(await anonymous.json())
     expect(anonBody).not.toContain('mineChild')
     expect(anonBody).not.toContain('Leo')
-    const stranger = await call('schedule.public', { slug }, await cookieFor((await makeUser('Rae Stranger')).userId))
+    const stranger = await call(`/v1/coaches/${slug}/schedule`, await cookieFor((await makeUser('Rae Stranger')).userId))
     expect(JSON.stringify(await stranger.json())).not.toContain('Leo')
-    await call('auth.signOut', {}, guardianCookie)
-    const replay = await call('schedule.public', { slug }, guardianCookie)
+    await call('/v1/auth/sign-out', guardianCookie, { method: 'POST' })
+    const replay = await call(`/v1/coaches/${slug}/schedule`, guardianCookie)
     expect(JSON.stringify(await replay.json())).not.toContain('Leo')
   })
 

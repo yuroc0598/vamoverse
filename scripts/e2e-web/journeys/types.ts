@@ -25,10 +25,3 @@ export async function pressToSave(driver: Driver, button: string | RegExp, path:
 export async function waitShown(driver: Driver, text: string, timeout = 30_000): Promise<void> {
   await driver.page.waitForFunction((t) => document.body.innerText.includes(t as string), text, { timeout })
 }
-
-export async function devSignIn(driver: Driver, baseUrl: string, email: string): Promise<void> {
-  await driver.page.evaluate(async ({ baseUrl, email }) => {
-    await fetch(`${baseUrl}/api/auth/dev`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) })
-  }, { baseUrl, email })
-  await driver.goto(`${baseUrl}/today`)
-}

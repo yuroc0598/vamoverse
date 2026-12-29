@@ -129,30 +129,6 @@ def test_sql_lives_in_repo_files() -> None:
     assert not offenders
 
 
-RUN_COMMAND_FREE = {
-    "app/api/commands.py",
-    "app/main.py",
-}
-
-
-def test_no_app_commands_imports_outside_command_layer() -> None:
-    bad = []
-    for path in FILES.values():
-        rel = str(path.relative_to(APP.parent))
-        if rel in RUN_COMMAND_FREE:
-            continue
-        parts = path.relative_to(APP).parts
-        if parts[0] == "testing" or "commands" in parts or "command" in parts[-1]:
-            continue
-        for node in ast.walk(ast.parse(path.read_text())):
-            if not isinstance(node, ast.ImportFrom) or not node.module or not node.module.startswith("app.commands"):
-                continue
-            if node.module == "app.commands.input_errors":
-                continue
-            bad.append(f"{rel}:{node.lineno}")
-    assert not bad, "\n".join(sorted(bad))
-
-
 TRAPS = {
     "round": "numbers.round_half_up rounds like JavaScript",
     ".strip": "text.trim cuts the same characters as JavaScript",

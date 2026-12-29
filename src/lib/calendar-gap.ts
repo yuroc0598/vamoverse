@@ -42,7 +42,12 @@ export interface GapView {
   note: GapNote | null
 }
 
-export type GapSend = (name: 'availability.setGap' | 'availability.days', body: unknown) => Promise<GapResponse | null>
+interface GapDays { from: string; to: string }
+
+export interface GapCalls {
+  save(wish: { gapMinutes: GapMinutes; revision: number; range: GapDays; chatBoundary: string | null }): Promise<GapResponse | null>
+  read(wish: GapDays & { chatBoundary: string | null }): Promise<GapResponse | null>
+}
 
 const VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
@@ -113,7 +118,7 @@ export class GapController {
     initial: GapSnapshot,
     private readonly today: string,
     private readonly chatBoundary: string | null,
-    private readonly send: GapSend,
+    private readonly calls: GapCalls,
     private readonly emit: (view: GapView) => void,
   ) {
     this.view = { snapshot: initial, phase: 'idle', note: null }
@@ -139,7 +144,7 @@ export class GapController {
     const ticket = ++this.ticket
     this.set({ snapshot, phase: 'saving', note: null })
     try {
-      const outcome = gapOutcome(await this.dispatch('availability.setGap', { gapMinutes: value, revision: snapshot.revision, range: { from: this.today, to: this.today }, chatBoundary: this.chatBoundary }), snapshot, value)
+      const outcome = gapOutcome(await this.calls.save({ gapMinutes: value, revision: snapshot.revision, range: { from: this.today, to: this.today }, chatBoundary: this.chatBoundary }).catch(() => null), snapshot, value)
       if (!this.current(ticket)) return
       if (outcome.kind === 'saved') this.set({ snapshot: outcome.snapshot, phase: 'idle', note: { tone: 'saved', text: COACH_CALENDAR_COPY.gapSaved } })
       else if (outcome.kind === 'stale') this.set({ snapshot: outcome.snapshot, phase: 'idle', note: { tone: 'conflict', text: outcome.message } })
@@ -164,19 +169,11 @@ export class GapController {
 
   private async reread(ticket: number, known: GapSnapshot): Promise<void> {
     this.set({ snapshot: known, phase: 'checking', note: null })
-    const read = readOutcome(await this.dispatch('availability.days', { from: this.today, to: this.today, chatBoundary: this.chatBoundary }), known)
+    const read = readOutcome(await this.calls.read({ from: this.today, to: this.today, chatBoundary: this.chatBoundary }).catch(() => null), known)
     if (!this.current(ticket)) return
     if (read.kind === 'read') this.set({ snapshot: read.snapshot, phase: 'idle', note: { tone: 'error', text: COACH_CALENDAR_COPY.gapUnconfirmed } })
     else if (read.kind === 'denied') this.deny(known)
     else this.set({ snapshot: known, phase: 'unconfirmed', note: { tone: 'error', text: COACH_CALENDAR_COPY.gapUnavailable } })
-  }
-
-  private async dispatch(name: 'availability.setGap' | 'availability.days', body: unknown): Promise<GapResponse | null> {
-    try {
-      return await this.send(name, body)
-    } catch {
-      return null
-    }
   }
 
   private deny(snapshot: GapSnapshot): void {

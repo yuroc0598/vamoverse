@@ -38,9 +38,6 @@ class ToolCall(TypedDict):
     scopes: list[McpScope]
 
 
-type DraftVerdict = dict[str, Any]
-
-
 class ConsentDecision(TypedDict):
     clientId: str
     scope: NotRequired[str]
@@ -160,19 +157,6 @@ class GateOpts(TypedDict):
     input: NotRequired[Any]
     scope: Literal["read", "write"]
     roles: list[McpRole]
-
-
-class DraftInput(TypedDict):
-    threadId: str
-    body: str
-
-
-class SendInput(TypedDict):
-    draftToken: str
-    mentions: NotRequired[list[str]]
-    mentionSpans: NotRequired[Any]
-    threadId: str
-    body: str
 
 
 class PreapprovalMatch(TypedDict):

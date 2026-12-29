@@ -1,9 +1,9 @@
+import { joinCoach, inviteToSession, createBooking } from '@/api/sdk.gen'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { Actor } from '@/server/modules/users/accounts'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import type { Actor } from '../helpers/factories'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { inviteCode, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -34,7 +34,7 @@ async function fixture() {
 
 async function html(actor: Actor | null, id: string, from?: From) {
   request.headers = actor
-    ? new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, actor.userId, 'web')).token}` })
+    ? new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await webSession(actor.userId)).cookie}` })
     : new Headers({ host: 'localhost:3000' })
   return renderToStaticMarkup(await SessionPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(from === undefined ? {} : { from }) }))
 }
@@ -93,8 +93,8 @@ it('an invited player sees Review invite on the row to the invite', async () => 
   await verifySafety(coach)
   const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, startTime: '09:00', audience: 'all' })
   const maya = await makeUser('Maya Chen')
-  await as(maya)('clients.join', { code: await inviteCode(coach) })
-  const done = await as(coach)('bookings.invite', { sessionId, playerId: (maya as unknown as { playerId: string }).playerId }) as { bookingId: string }
+  await as(maya)(joinCoach, { body: { code: await inviteCode(coach) } })
+  const done = await as(coach)(inviteToSession, { path: { sessionId }, body: { playerId: (maya as unknown as { playerId: string }).playerId } }) as { bookingId: string }
   const page = await html(maya, sessionId, '/find')
   expect(page).toContain('Review invite')
   expect(page).toContain(`/b/${done.bookingId}`)
@@ -113,8 +113,8 @@ it('says which class it is above the card, with its ages, to everybody without a
     expect(await html(actor, juniors)).toContain(heading('Junior Development (10–14)'))
     expect(await html(actor, hitting)).toContain(heading('Paid hitting'))
   }
-  await as(priya)('clients.join', { code: await inviteCode(coach) })
-  await as(priya)('bookings.create', { sessionId: clinic, method: 'cash' })
+  await as(priya)(joinCoach, { body: { code: await inviteCode(coach) } })
+  await as(priya)(createBooking, { body: { sessionId: clinic, method: 'cash' } })
   const booked = await html(priya, clinic)
   expect(booked).not.toContain(heading('3.5 Doubles Clinic'))
   expect(booked.match(/>3\.5 Doubles Clinic</g)).toHaveLength(1)

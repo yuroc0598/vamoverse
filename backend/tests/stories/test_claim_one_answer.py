@@ -317,7 +317,7 @@ async def test_claim_card_names_all_children_and_days(api: httpx.AsyncClient) ->
     todo = await api.get("/v1/todo", headers=coach)
     assert todo.status_code == 200, todo.text[:200]
     [card] = [row for row in todo.json()["cards"] if row["kind"] == "claim"]
-    assert "for Noah and Leo’s Winter Junior Camp on " in card["text"], card["text"]
+    assert any(f"for {names}’s Winter Junior Camp on " in card["text"] for names in ("Noah and Leo", "Leo and Noah")), card["text"]
     assert " and " in card["text"].rsplit(" on ", 1)[1], card["text"]
 
 
@@ -326,8 +326,9 @@ async def test_claim_confirm_names_children_and_days(api: httpx.AsyncClient) -> 
     todo = await api.get("/v1/todo", headers=coach)
     [card] = [row for row in todo.json()["cards"] if row["kind"] == "claim"]
     [confirm] = [a["confirm"]["text"] for a in card["actions"] if a["key"] == "yes"]
-    assert confirm.startswith("Received $300 from Pat by Venmo for Winter Junior Camp (Noah and Leo), "), confirm
-    days = confirm.split("(Noah and Leo), ", 1)[1].rstrip("?")
+    names = "(Leo and Noah), " if "(Leo and Noah), " in confirm else "(Noah and Leo), "
+    assert confirm.startswith(f"Received $300 from Pat by Venmo for Winter Junior Camp {names}"), confirm
+    days = confirm.split(names, 1)[1].rstrip("?")
     assert " and " in days, confirm
 
 

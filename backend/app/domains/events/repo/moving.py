@@ -8,11 +8,11 @@ MOVE_TWIN = f"SELECT 1 FROM event_registrations WHERE option_id = $1 AND player_
 
 MOVE_INSERT = """INSERT INTO event_registrations (id, event_id, option_id, provider_id, player_id, player_name, booked_by_user_id, status, pay_method, price_cents, payment_status,
        photo_consent, waiver_id, waiver_signature_name, waiver_agreed_by_user_id, waiver_agreed_at, waiver_ip, looking_for_partner, partner_invite_code,
-       refund_full_days_before, refund_late_pct, day_ids, per_day_cents)
+       refund_full_days_before, refund_late_pct, day_ids, per_day_cents, owed_since)
      SELECT $2, event_id, $3, provider_id, player_id, player_name, booked_by_user_id, 'confirmed', $7::text, $4, $5,
        photo_consent, waiver_id, waiver_signature_name, waiver_agreed_by_user_id, waiver_agreed_at, waiver_ip, false,
        CASE WHEN (SELECT format FROM event_options WHERE id = $3) = 'doubles' THEN $6 END,
-       refund_full_days_before, refund_late_pct, COALESCE(day_ids, (SELECT day_ids FROM event_options WHERE id = event_registrations.option_id)), per_day_cents
+       refund_full_days_before, refund_late_pct, COALESCE(day_ids, (SELECT day_ids FROM event_options WHERE id = event_registrations.option_id)), per_day_cents, COALESCE(owed_since, created_at)
      FROM event_registrations WHERE id = $1"""
 
 MOVE_CHANGE_INSERT = "INSERT INTO event_registration_changes (id, registration_id, by_user_id, kind, before, after) VALUES ($1, $2, $3, 'move', $4, $5)"

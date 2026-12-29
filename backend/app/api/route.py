@@ -16,7 +16,7 @@ from app.api.trace import activity_trace, after_activity
 from app.api.web_session import is_browser
 from app.core import background
 from app.core.activity.events import event_of
-from app.core.activity.record import record_request
+from app.core.activity.record import record_request, safely_forget
 from app.core.db import db
 from app.core.errors import AppError
 from app.core.log import logger
@@ -31,11 +31,14 @@ def operation_name(route: APIRoute) -> str:
 ONLY_READS = {"x-only-reads": True}
 
 
-def _query_value(value: str) -> Any:
-    try:
-        return json.loads(value)
-    except ValueError:
-        return value
+def _query_value(values: list[str]) -> Any:
+    found = []
+    for value in values:
+        try:
+            found.append(json.loads(value))
+        except ValueError:
+            found.append(value)
+    return found if len(found) > 1 else found[0]
 
 
 async def _given(request: Request) -> dict[str, Any]:
@@ -44,7 +47,7 @@ async def _given(request: Request) -> dict[str, Any]:
         sent = json.loads(body) if body else {}
     except ValueError:
         sent = {}
-    query = {key: _query_value(value) for key, value in request.query_params.items()}
+    query = {key: _query_value(request.query_params.getlist(key)) for key in request.query_params}
     return {**query, **(sent if isinstance(sent, dict) else {}), **request.path_params}
 
 
@@ -111,6 +114,8 @@ class ApiRoute(APIRoute):
                     background.after("deliver", deliver_pending(db))
                 if not self.quiet:
                     self._record(request, started, event=await _event(request, response))
+                if leaving := getattr(request.state, "leaving", None):
+                    await safely_forget(db, leaving)
             response.headers["Cache-Control"] = "no-store"
             response.headers["X-Request-Id"] = request_id(request)
             return response

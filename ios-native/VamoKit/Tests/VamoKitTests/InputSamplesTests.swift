@@ -372,7 +372,7 @@ struct InputSamplesTests {
         let created = try JSONSerialization.jsonObject(with: try VamoJSON.encoder().encode(create)) as! [String: Any]
         #expect(["description", "courtId", "ageMin", "level", "signupDeadline"].allSatisfy { created[$0] == nil })
         if let dir = ProcessInfo.processInfo.environment["VAMO_INPUT_SAMPLES"] {
-            try VamoJSON.encoder().encode(edit).write(to: URL(fileURLWithPath: dir).appending(path: "events.update.cleared.json"))
+            try VamoJSON.encoder().encode(edit).write(to: URL(fileURLWithPath: dir).appending(path: "updateEvent.cleared.json"))
         }
     }
 
@@ -406,7 +406,7 @@ struct InputSamplesTests {
         #expect(json["privateMinutes"] as? Int == 60)
         #expect(json["groupCapacity"] == nil)
         if let dir = ProcessInfo.processInfo.environment["VAMO_INPUT_SAMPLES"] {
-            try VamoJSON.encoder().encode(ProviderUpdateInput(settings)).write(to: URL(fileURLWithPath: dir).appending(path: "provider.update.0.json"))
+            try VamoJSON.encoder().encode(ProviderUpdateInput(settings)).write(to: URL(fileURLWithPath: dir).appending(path: "updateCoachSettings.0.json"))
         }
     }
 }

@@ -1,7 +1,6 @@
 import os
 import re
 from collections.abc import AsyncIterator
-from itertools import count
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -10,18 +9,17 @@ import pytest_asyncio
 
 from app.core import db, settings
 from app.main import app as main_app
+from app.openapi import document
+from tests import world
 from tests.coverage import recorded
 
 OTP = "452683"
-_numbers = count(3100)
 _keyed: list[tuple[re.Pattern, set[str]]] = []
 
 
 def _keyed_routes() -> list[tuple[re.Pattern, set[str]]]:
     global _keyed
     if not _keyed:
-        from app.openapi import document
-
         for path, item in document()["paths"].items():
             methods = {
                 method.upper()
@@ -77,7 +75,7 @@ async def api(env: None, database: db.Db) -> AsyncIterator[httpx.AsyncClient]:
 
 
 def fresh_phone() -> str:
-    return f"+1415555{next(_numbers):04}"
+    return world.new_phone()
 
 
 def keyed(headers: dict[str, str]) -> dict[str, str]:

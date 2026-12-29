@@ -50,7 +50,7 @@ describe('the callers keep the screens they had', () => {
   it('the lesson invite keeps passing its own heading, which this patch does not change', () => {
     expect(call('src/app/(public)/b/[id]/booking-actions.tsx')).toContain('title={invite.payTitle}')
     expect(INVITE_COPY.howPay).toBe('How will you pay?')
-    expect(source('src/server/modules/bookings/invite-texts.ts')).toContain('payTitle: INVITE_COPY.howPay')
+    expect(source('backend/app/domains/bookings/service/invite_texts.py')).toContain('"payTitle": INVITE_COPY["howPay"]')
   })
 
   it('the validation copy and the other payment headings are unchanged', () => {

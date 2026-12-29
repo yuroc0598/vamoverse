@@ -1,20 +1,17 @@
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { getCommand } from '@/server/commands/run'
+import { PYTHON } from './python'
+import { spawnSync } from 'node:child_process'
 import { swiftTest } from './e2e-ios/xcode'
 
 export function validateSamples(dir: string): { checked: number; failures: string[] } {
-  const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
-  const failures: string[] = []
-  for (const file of files) {
-    const name = file.split('.').slice(0, 2).join('.')
-    const command = getCommand(name)
-    if (!command) { failures.push(`${file}: no command named ${name}`); continue }
-    const parsed = command.input.safeParse(JSON.parse(readFileSync(join(dir, file), 'utf8')))
-    if (!parsed.success) failures.push(`${file}: ${parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ')}`)
-  }
-  return { checked: files.length, failures }
+  const run = spawnSync(PYTHON, ['-m', 'scripts.validate_samples', dir], { cwd: join(__dirname, '..', 'backend'), encoding: 'utf8' })
+  const lines = (run.stdout || '').trim().split('\n').filter(Boolean)
+  const summary = lines.pop() || '0 checked, 0 failures'
+  const [checked, failures] = [Number(summary.split(' ')[0]), Number((summary.match(/(\d+) failures/) ?? ['0', '0'])[1])]
+  if (run.status !== 0 && failures === 0) return { checked, failures: [(run.stderr || 'validator failed').trim()] }
+  return { checked, failures: lines }
 }
 
 export async function checkNativeInputs(): Promise<{ checked: number; failures: string[] }> {

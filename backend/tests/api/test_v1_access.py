@@ -5,7 +5,6 @@ import pytest
 from fastapi.dependencies.models import Dependant
 
 from app.api.deps import SAME_PAGE, SAME_PAGE_IF_SENT
-from app.commands.registry import COMMANDS
 from app.core import db
 from app.domains.accounts.service.accounts import load_actor
 from app.domains.accounts.types import Actor
@@ -14,6 +13,13 @@ from tests.api.people import on_the_phone, refusal
 from tests.operations import OPERATIONS, REFUSED, Operation, all_routes
 
 POLICY = (401, 403)
+SAME_PAGE_CHECKS = {
+    SAME_PAGE.dependency: """addThreadMembers announce connectByQr createChatGroup deleteMessage deleteReaction editMessage getMyQr
+        listChatGroupPeople listMessages listMessagesAround openSearchHit putReaction removeThreadMember renameThread resolveQr
+        searchMessages sendMessage setLessonGap setReadPosition setThreadMode""",
+    SAME_PAGE_IF_SENT.dependency: """getAccount leaveThread listAvailability removeMyPhoto removePlayerPhoto setMyPhoto setPassword
+        setPlayerPhoto updateAccount""",
+}
 
 
 async def _changed(person: Actor, sql: str) -> Actor:
@@ -51,13 +57,6 @@ def _asks(dependant: Dependant) -> set[Any]:
     return {asked for part in dependant.dependencies for asked in ({part.call} | _asks(part))}
 
 
-def test_the_page_a_request_comes_from_is_checked_as_before() -> None:
-    checks = {"web-session": SAME_PAGE.dependency, "web-session-if-sent": SAME_PAGE_IF_SENT.dependency}
-    routes = all_routes()
-    for operation in OPERATIONS:
-        if operation.command == "-":
-            continue
-        asks = _asks(routes[operation.name].dependant)
-        found = {kind for kind, check in checks.items() if check in asks}
-        command = COMMANDS[operation.command]
-        assert found == {"web-session" if "qr" in command.tags else command.chat_boundary} - {None}, operation.name
+@pytest.mark.parametrize(("check", "names"), SAME_PAGE_CHECKS.items(), ids=["must be sent", "checked if sent"])
+def test_these_addresses_and_no_others_check_which_sign_in_their_page_was_drawn_for(check: Any, names: str) -> None:
+    assert {name for name, route in all_routes().items() if check in _asks(route.dependant)} == set(names.split())

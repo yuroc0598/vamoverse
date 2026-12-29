@@ -17,6 +17,7 @@ from app.domains.payments.repo.to_pay import (
 from app.domains.payments.service.orders import players_text
 from app.domains.payments.service.to_pay_scheduled import charge_at_for, scheduled_pay_row
 from app.domains.payments.service.to_pay_text import apply_earlier_due, direct_ways, due_text, name_or, pay_how_text, pay_section_title, refund_dues
+from app.shared.due_day import due_day
 from app.shared.events_format import event_bill_title, event_days_label, option_days_text
 from app.shared.fees import card_fee_now, processing_fee_cents
 from app.shared.format import format_money
@@ -95,6 +96,9 @@ def _lesson_pay_rows(lessons: list[LessonPaySqlRow], twins: dict[str, ReaderName
             continue
         ways = direct_ways(row["acceptedMethods"])
         failed_unclaimed = row["status"] == "failed" and row["claimCents"] is None
+        due_at = row["dueAt"]
+        if row["status"] != "failed" and row["failedAt"] is None:
+            due_at = due_day(due_at, row["owedSince"], row["timezone"], row["startsAt"] if row["method"] == "cash" else None)
         twin = twins.get(row["coachUserId"]) or {}
         rows.append(
             {
@@ -117,7 +121,7 @@ def _lesson_pay_rows(lessons: list[LessonPaySqlRow], twins: dict[str, ReaderName
                     "method": row["method"],
                     "failed": row["status"] == "failed",
                     "failedAt": row["failedAt"],
-                    "dueAt": row["dueAt"],
+                    "dueAt": due_at,
                     "startsAt": row["startsAt"],
                     "timeZone": row["timezone"],
                     "event": False,
@@ -145,7 +149,7 @@ def _lesson_pay_rows(lessons: list[LessonPaySqlRow], twins: dict[str, ReaderName
                 else ("card" if row["status"] == "failed" else row["method"]),
                 "link": booking_path(row["id"]),
                 "acceptedMethods": row["acceptedMethods"],
-                "dueAt": row["dueAt"],
+                "dueAt": due_at,
                 "scheduled": False,
                 "chargeAt": None,
                 "timeZone": row["timezone"],

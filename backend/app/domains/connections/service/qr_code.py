@@ -1,6 +1,5 @@
 import base64
 import re
-import secrets
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -17,14 +16,6 @@ _CONTEXT = b"vamo-adult-qr-v1"
 
 def _key() -> bytes:
     return HKDF(algorithm=hashes.SHA256(), length=32, salt=b"", info=_CONTEXT).derive(settings.secret("LINK_SECRET").encode())
-
-
-def seal_adult_qr(user_id: str) -> str | None:
-    if USER_ID.fullmatch(user_id) is None:
-        return None
-    nonce = secrets.token_bytes(NONCE_LENGTH)
-    sealed = AESGCM(_key()).encrypt(nonce, user_id.encode("ascii"), _CONTEXT)
-    return PREFIX + base64.urlsafe_b64encode(nonce + sealed).rstrip(b"=").decode("ascii")
 
 
 def open_adult_qr(code: object) -> str | None:

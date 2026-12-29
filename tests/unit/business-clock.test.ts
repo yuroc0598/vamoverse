@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { businessNow } from '@/server/business-clock'
+import { businessNow } from '@/web/config'
 import { todayIn } from '@/lib/time'
 
 const OVERRIDE = '2026-12-01T00:25:00Z'

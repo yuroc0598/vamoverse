@@ -151,6 +151,7 @@ class Booked(TypedDict):
     sessionId: str
     paidByCard: bool
     startsAt: Instant
+    endsAt: Instant
     timezone: str
 
 
@@ -268,6 +269,7 @@ class OfferingUpdate(TypedDict):
     effects: Effects
     told: list[str]
     timeChanged: bool
+    placeChanged: bool
 
 
 class OverlapChoice(TypedDict):
@@ -296,10 +298,20 @@ class Occurrence(TypedDict):
     endsAt: Instant
 
 
-class MoveSession(TypedDict):
+class SeriesDate(TypedDict):
     id: str
-    startsAt: datetime
-    endsAt: datetime
+    startsAt: Instant
+    endsAt: Instant
+    originalStartsAt: Instant | None
+    detached: bool
+    booked: bool
+
+
+class PlacedDate(TypedDict):
+    startsAt: Instant
+    endsAt: Instant
+    originalStartsAt: Instant | None
+    detached: bool
 
 
 class CreatedResult[T](TypedDict):
@@ -318,19 +330,6 @@ class CreatedSessions(TypedDict):
 
 class CreatedExtra(CreatedSessions):
     threadId: str | None
-
-
-class HeldInvite(TypedDict):
-    inviteId: str
-    fresh: bool
-
-
-class InviteTarget(TypedDict):
-    key: str
-    title: str
-    detail: str
-    kind: str
-    target: dict[str, str]
 
 
 class Family(TypedDict):
@@ -487,7 +486,7 @@ class ManagedSession(TypedDict):
     cancelSummary: NotRequired[SessionCancelSummary | None]
 
 
-type MySessionState = Literal["invited", "requested", "waitlisted", "booked"]
+type MySessionState = Literal["offered", "invited", "requested", "waitlisted", "booked"]
 
 
 class OfferedSession(TypedDict):
@@ -552,8 +551,9 @@ class CreatedOffering(TypedDict):
 
 class PublicSeriesMove(TypedDict):
     effects: Effects
-    told: list[str]
+    told: dict[str, bool]
     fresh: list[str]
+    notices: list[str]
 
 
 class SessionEditResult(TypedDict):
@@ -696,7 +696,7 @@ class MoveBooked:
     new: Offering
     ch: OverlapChoice
     notices: list[str]
-    told: dict[str, None]
+    told: dict[str, bool]
     effects: Effects
     from_start: datetime | None
 
@@ -709,7 +709,7 @@ class EndOnly:
     current: Offering
     new: Offering
     ch: OverlapChoice
-    told: dict[str, None]
+    told: dict[str, bool]
     skip_days: set[str]
     collect: Callable[[Effects], None]
 
@@ -723,7 +723,8 @@ class AdoptFresh:
     new: Offering
     ch: OverlapChoice
     skip_days: set[str]
-    told: dict[str, None]
+    notices: list[str]
+    told: dict[str, bool]
     collect: Callable[[Effects], None]
 
 
@@ -735,7 +736,7 @@ class RebuildInvite:
     current: Offering
     new: Offering
     ch: OverlapChoice
-    told: dict[str, None]
+    told: dict[str, bool]
     skip_days: set[str]
     collect: Callable[[Effects], None]
 
@@ -751,7 +752,5 @@ class FinishUpdate:
     since: datetime
     kept_with_bookings: int
     notices: list[str]
-    told: dict[str, None]
+    told: dict[str, bool]
     effects: Effects
-    schedule_changed: bool
-    end_only: bool

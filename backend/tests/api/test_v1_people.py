@@ -3,8 +3,10 @@ from uuid import uuid4
 import httpx
 
 from app.core import db
-from app.domains.connections.service.connections import block_request, request_connection
+from app.domains.accounts.service.accounts import ensure_actor, load_actor
+from app.domains.students.service.joining import add_client
 from tests import world
+from tests import world as w
 from tests.api.people import on_the_phone
 
 PLAYERS = "/v1/players"
@@ -110,8 +112,6 @@ async def test_photos_mine_and_junior(api: httpx.AsyncClient) -> None:
 
 
 async def test_onboarding_finishes_signup(api: httpx.AsyncClient) -> None:
-    from app.core import db
-    from app.domains.accounts.service.accounts import ensure_actor, load_actor
 
     made = await ensure_actor(db.db, {"id": "usr_fresh1", "email": "fresh1@example.com", "name": "Fay Fresh"})
     await db.db.query("UPDATE users SET phone = '+14155550001', phone_verified_at = now() WHERE id = $1", [made["userId"]])
@@ -134,8 +134,6 @@ async def test_onboarding_finishes_signup(api: httpx.AsyncClient) -> None:
 
 
 async def test_signup_with_two_children(api: httpx.AsyncClient) -> None:
-    from app.core import db
-    from app.domains.accounts.service.accounts import ensure_actor, load_actor
 
     made = await ensure_actor(db.db, {"id": f"usr_fam_{uuid4().hex[:8]}", "email": f"fam-{uuid4().hex[:8]}@example.com", "name": "Fay Family"})
     await db.db.query("UPDATE users SET phone = '+14155550002', phone_verified_at = now(), password_set_at = now() WHERE id = $1", [made["userId"]])
@@ -186,16 +184,13 @@ async def test_stranger_sees_family_only_as_allowed(api: httpx.AsyncClient) -> N
     assert still.status_code == 200 and still.json()["name"] == "Gail Guardian"
     await api.patch("/v1/me/privacy", headers=guardian, json={"findByName": "everyone"})
     assert (await api.post("/v1/people/search", headers=seeker, json={"query": "Gail Guardian"})).json()["results"] != []
-    asked = await request_connection(db.db, seeker_actor, guardian_actor["userId"], None)
-    await block_request(db.db, guardian_actor, asked["requestId"], None)
+    await world.block(guardian_actor, seeker_actor)
     assert (await api.get(f"/v1/people/{guardian_actor['userId']}", headers=seeker)).status_code == 200
     assert (await api.get(f"/v1/people/{seeker_actor['userId']}", headers=guardian)).status_code == 200
     assert (await api.delete(f"{PLAYERS}/{junior}", headers=guardian)).status_code == 204
 
 
 async def test_coach_sees_clients_kids(api: httpx.AsyncClient) -> None:
-    from app.core import db
-    from app.domains.students.service.joining import add_client
 
     guardian = await world.player("Kara Kidmom")
     guardian_phone = await on_the_phone(guardian)
@@ -216,7 +211,6 @@ async def test_coach_sees_clients_kids(api: httpx.AsyncClient) -> None:
 
 
 async def test_search_and_coach_lists_every_filter(api: httpx.AsyncClient) -> None:
-    from tests import world as w
 
     teacher = await w.coach("Faye Filtercoach")
     await w.lesson(teacher, title="Filter Clinic")
@@ -272,8 +266,6 @@ async def test_a_parent_can_look_at_every_opening_and_not_only_at_their_own(api:
 
 
 async def test_coach_client_context(api: httpx.AsyncClient) -> None:
-    from app.core import db
-    from app.domains.students.service.joining import add_client
 
     teacher = await world.coach("Cora Context")
     student = await world.player("Stella Student")
@@ -288,7 +280,6 @@ async def test_coach_client_context(api: httpx.AsyncClient) -> None:
 
 
 async def test_notifications_full_cycle(api: httpx.AsyncClient) -> None:
-    from app.core import db
 
     actor = await world.player("Nora Cycle")
     player = await on_the_phone(actor)
