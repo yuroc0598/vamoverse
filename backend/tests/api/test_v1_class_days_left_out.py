@@ -9,7 +9,7 @@ from app.domains.schedule.service import overlap
 from app.shared import time as ttime
 from tests import world
 from tests.api.people import on_the_phone
-from tests.api.test_v1_class_days import LA, NEXT_MONDAY, THU, TUE, _alone
+from tests.api.test_v1_class_days import FRI, LA, NEXT_MONDAY, THU, TUE, _alone
 
 CHRISTMAS, NEW_YEAR = (ttime.add_days(NEXT_MONDAY, days) for days in (3, 10))
 
@@ -138,3 +138,32 @@ async def test_open_times_next_to_a_camp_stay_when_the_class_changes(api: httpx.
     offering_id, phone = made["offering"]["id"], await on_the_phone(teacher)
     assert (await _open(offering_id))[:3] == [(tuesday, "15:00"), (tuesday, "16:00"), (ttime.add_days(tuesday, 7), "15:00")]
     assert (await _save(api, phone, offering_id, {"startTime": "14:00"}))[:3] == [(tuesday, "14:00"), (tuesday, "15:00"), (tuesday, "16:00")]
+
+
+async def test_somebody_booked_gets_the_free_day_that_has_another_time(api: httpx.AsyncClient) -> None:
+    teacher, ann = await world.coach(), await world.player("Ann Lee")
+    made = await world.lesson(teacher, startDate=NEXT_MONDAY, repeatWeekdays=[THU, FRI])
+    offering_id, coach = made["offering"]["id"], await on_the_phone(teacher)
+    [thursday, friday] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 2", [offering_id])
+    await _alone(api, teacher, thursday["id"], startTime="09:00")
+    seat = await world.booked(ann, friday["id"])
+    done = await api.post(f"/v1/coach/offerings/{offering_id}/move", headers={**coach, "Idempotency-Key": uuid4().hex}, json={"repeatWeekdays": [THU]})
+    assert done.status_code == 200, done.text[:300]
+    [mine] = await db.db.query(
+        "SELECT b.status, s.starts_at AS at, s.status AS date FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.id = $1", [seat["booking"]["id"]]
+    )
+    at = ttime.zoned_parts(mine["at"], LA)
+    assert (mine["status"], mine["date"], at["date"], at["time"]) == ("confirmed", "scheduled", ttime.add_days(NEXT_MONDAY, 3), "18:00")
+    assert [day for day, _ in await _open(offering_id)] == [ttime.add_days(NEXT_MONDAY, 3 + 7 * week) for week in range(len(await _open(offering_id)))]
+
+
+async def test_a_date_with_its_own_time_stays_the_only_date_of_its_day(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    until = ttime.add_days(NEXT_MONDAY, 18)
+    made = await world.lesson(teacher, visibility="invite", startDate=NEXT_MONDAY, repeatWeekdays=[THU], endDate=until)
+    offering_id, coach = made["offering"]["id"], await on_the_phone(teacher)
+    [first] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1", [offering_id])
+    await _alone(api, teacher, first["id"], startTime="09:00")
+    thursdays = [ttime.add_days(NEXT_MONDAY, 3 + 7 * week) for week in range(4)]
+    for wish, days in (({"durationMinutes": 90}, thursdays[:3]), ({"endDate": ttime.add_days(until, 7)}, thursdays)):
+        assert await _save(api, coach, offering_id, wish) == [(day, "09:00" if day == thursdays[0] else "18:00") for day in days]

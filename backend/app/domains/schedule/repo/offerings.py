@@ -28,15 +28,17 @@ def students_sql(open_sql: str) -> str:
 
 
 CANCELLED_DAYS_SQL = """SELECT starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'cancelled' AND NOT series_cancel AND starts_at > $2::timestamptz
-     UNION ALL SELECT original_starts_at FROM sessions WHERE offering_id = $1 AND original_starts_at > $2::timestamptz
-       AND (status = 'scheduled' OR ($3 AND status = 'cancelled' AND NOT series_cancel))"""
+     UNION ALL SELECT s.original_starts_at FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.id = $1 AND s.original_starts_at > $2::timestamptz
+       AND (s.status = 'scheduled' AND (s.original_starts_at AT TIME ZONE o.timezone)::date <> (s.starts_at AT TIME ZONE o.timezone)::date
+         OR ($3 AND s.status = 'cancelled' AND NOT s.series_cancel))"""
 
 REMOVED_DAYS_SQL = """SELECT s.starts_at AS "startsAt" FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE o.id = $1 AND s.status = 'cancelled' AND s.series_cancel AND s.starts_at > $2::timestamptz
        AND NOT EXISTS (SELECT 1 FROM sessions l WHERE l.offering_id = o.id AND l.status = 'scheduled'
          AND (l.starts_at AT TIME ZONE o.timezone)::date = (s.starts_at AT TIME ZONE o.timezone)::date)"""
 
-KEPT_DAYS_SQL = """SELECT starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND detached AND status = 'scheduled' AND starts_at > $2::timestamptz"""
+KEPT_DAYS_SQL = """SELECT starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz
+     AND (detached OR original_starts_at IS NOT NULL)"""
 
 INSERT_SESSION_SQL = """INSERT INTO sessions (id, offering_id, provider_id, starts_at, ends_at, capacity, price_cents)
        VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (offering_id, starts_at) WHERE status <> 'cancelled' DO NOTHING"""
