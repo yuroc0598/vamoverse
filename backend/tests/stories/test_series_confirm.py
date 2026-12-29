@@ -293,7 +293,7 @@ async def test_soon_lesson_charged_decline_and_late_cancel(api: httpx.AsyncClien
         "WHERE b.offering_id = $1 AND b.status = 'confirmed' ORDER BY s.starts_at LIMIT 1",
         [group["offering"]["id"]],
     )
-    await _db.db.query("UPDATE payment_methods SET id = id || '0002' WHERE user_id = $1", [dave["userId"]])
+    await _db.db.query("UPDATE payment_methods SET id = id || '_declined' WHERE user_id = $1", [dave["userId"]])
     await _db.db.query("UPDATE sessions SET starts_at = now() + interval '10 hours', ends_at = now() + interval '11 hours' WHERE id = $1", [nxt["s"]])
     await run_effects(_db.db, await charge_day_before(_db.db))
     [pay] = await _db.db.query("SELECT payment_status AS p FROM bookings WHERE id = $1", [nxt["id"]])

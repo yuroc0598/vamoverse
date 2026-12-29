@@ -316,7 +316,7 @@ async def test_declined_card_lesson_money_offers_ways(api: httpx.AsyncClient) ->
     maya = await world.player("Maya Chen")
     made = await people.book(api, maya, session["id"], method="card")
     await people.pay_checkout(api, made["checkoutUrl"])
-    await _db.db.query("UPDATE payment_methods SET id = id || '0002' WHERE user_id = $1", [maya["userId"]])
+    await _db.db.query("UPDATE payment_methods SET id = id || '_declined' WHERE user_id = $1", [maya["userId"]])
     await _db.db.query("UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1", [session["id"]])
     late = await api.put(f"/v1/coach/bookings/{made['booking']['id']}/attendance", headers=coach, json={"outcome": "attended"})
     assert late.status_code == 200, late.text[:200]

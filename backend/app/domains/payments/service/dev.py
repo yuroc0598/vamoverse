@@ -53,7 +53,7 @@ class DevProcessor:
         return {"state": "open"}
 
     async def charge_off_session(self, req: OffSessionCharge) -> ChargeResult:
-        if req["paymentMethodId"].endswith("0002"):
+        if req["paymentMethodId"].endswith("_declined"):
             return {"ok": False, "message": "Your card was declined."}
         return {"ok": True, "paymentIntentId": f"pi_dev_{req['paymentId']}"}
 

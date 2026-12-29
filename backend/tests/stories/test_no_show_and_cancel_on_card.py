@@ -85,7 +85,7 @@ async def test_undo_refused_once_card_settled_or_changed(api: httpx.AsyncClient)
     teacher, headers = await _card_teacher(api)
     session = await _paid_series(api, teacher, priceCents=9000, kind="private", capacity=1, card_timing="after_session")
     _, booking = await _book_card(api, session)
-    await _db.db.query("UPDATE payment_methods SET id = id || '0002' WHERE user_id = (SELECT booked_by_user_id FROM bookings WHERE id = $1)", [booking])
+    await _db.db.query("UPDATE payment_methods SET id = id || '_declined' WHERE user_id = (SELECT booked_by_user_id FROM bookings WHERE id = $1)", [booking])
     await help.started(session)
     marked = await api.put(f"/v1/coach/bookings/{booking}/attendance", headers=headers, json={"outcome": "attended"})
     assert marked.status_code in (200, 201), marked.text[:200]
@@ -110,7 +110,7 @@ async def test_cash_mark_paid_on_declined_card_after_restores_card(api: httpx.As
     teacher, headers = await _card_teacher(api)
     session = await _paid_series(api, teacher, priceCents=9000, kind="private", capacity=1, card_timing="after_session")
     _, booking = await _book_card(api, session)
-    await _db.db.query("UPDATE payment_methods SET id = id || '0002' WHERE user_id = (SELECT booked_by_user_id FROM bookings WHERE id = $1)", [booking])
+    await _db.db.query("UPDATE payment_methods SET id = id || '_declined' WHERE user_id = (SELECT booked_by_user_id FROM bookings WHERE id = $1)", [booking])
     await help.started(session)
     marked = await api.put(f"/v1/coach/bookings/{booking}/attendance", headers=headers, json={"outcome": "attended"})
     assert marked.status_code in (200, 201), marked.text[:200]

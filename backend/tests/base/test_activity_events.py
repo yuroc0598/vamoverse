@@ -148,7 +148,7 @@ async def test_a_declined_card_after_the_lesson_shows_as_a_failed_charge(api: ht
     booked = booked_response.json()
     if booked.get("checkoutUrl"):
         await story_people.pay_checkout(api, booked["checkoutUrl"])
-    await db.db.query("UPDATE payment_methods SET id = id || '0002' WHERE user_id = $1", [made["userId"]])
+    await db.db.query("UPDATE payment_methods SET id = id || '_declined' WHERE user_id = $1", [made["userId"]])
     await db.db.query(
         "UPDATE sessions SET starts_at = now() - interval '72 hours', ends_at = now() - interval '71 hours' WHERE id = $1",
         [late_id["id"]],
