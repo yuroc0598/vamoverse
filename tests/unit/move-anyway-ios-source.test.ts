@@ -8,7 +8,7 @@ const form = readFileSync('ios-native/Vamoverse/OfferingScreens.swift', 'utf8')
 describe('227 Move-anyway resends allowOverlap on the same operation', () => {
   it('server respects the command-scoped booked-overlap override on overlap_booked', () => {
     const overlap = readFileSync('backend/app/domains/schedule/service/overlap.py', 'utf8')
-    expect(overlap).toContain('if booked is not None and not choice.get("allowBookedOverlap")')
+    expect(overlap).toContain('if booked is not None and (choice.get("removeEmpty") or not choice.get("allowOverlap"))')
   })
 
   it('edit-section clash retry keeps the move flag', () => {
@@ -27,6 +27,8 @@ describe('227 Move-anyway resends allowOverlap on the same operation', () => {
   it('series form retries resend the same move or update', () => {
     expect(form).toContain('request.allowOverlap = true')
     expect(form).toContain('overlapMove = move')
+    expect(form).toContain('if error.reason == "overlap_booked" || error.reason == "clash" {')
+    expect(form).toContain('Button(offering == nil ? PickTimeLogic.addAnyway : SessionMoveClash.moveAnyway) { retry(removeEmpty: false) }')
     expect(form.split('send(request, move: overlapMove)')).toHaveLength(4)
   })
 })

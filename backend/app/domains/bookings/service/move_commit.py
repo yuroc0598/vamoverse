@@ -109,7 +109,7 @@ async def commit_requested_date(t: Db, change: MoveChangeRow, date: MoveDateRow,
     if date["oldStartsAt"] is None or clock.ms(session["startsAt"]) != clock.ms(as_dt(date["oldStartsAt"])):
         raise fail.conflict("The time changed in the meantime. Nothing moved.", {"reason": "time_changed"})
     result = await update_session(t, change["providerId"], session["id"], _commit_wish(date, session), allow_move=True)
-    await check_overlaps(t, change["providerId"], [session["id"]], {"allowOverlap": True, "allowBookedOverlap": True})
+    await check_overlaps(t, change["providerId"], [session["id"]], {"allowOverlap": True})
     fresh = result["session"]
     await refresh_offer_deadlines(t, fresh)
     from_ = as_dt(date["oldStartsAt"]) if date["oldStartsAt"] else None
@@ -167,7 +167,7 @@ async def direct_date(
         },
     )
     result = await update_session(t, provider_id, session["id"], _commit_wish(date, session), allow_move=True)
-    await check_overlaps(t, provider_id, [session["id"]], {"allowOverlap": allow_overlap, "allowBookedOverlap": allow_overlap})
+    await check_overlaps(t, provider_id, [session["id"]], {"allowOverlap": allow_overlap})
     await refresh_offer_deadlines(t, result["session"])
     await tell_invited(t, result["session"], as_dt(session["startsAt"]), reason_key, note, result["session"]["locationName"])
     return {

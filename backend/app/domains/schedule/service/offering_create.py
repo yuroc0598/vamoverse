@@ -102,7 +102,6 @@ async def _create_sessions(t: Db, provider_id: str, data: NewOffering, offering:
             kept,
             {
                 "allowOverlap": data.allow_overlap,
-                "allowBookedOverlap": data.allow_overlap,
                 "removeEmpty": data.remove_empty,
                 "skipEventDays": data.skip_event_days,
                 "events": True,

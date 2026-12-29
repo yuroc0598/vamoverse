@@ -257,7 +257,6 @@ async def apply_session_update(t: Db, provider_id: str, session_id: str, changes
         recheck: OverlapChoice = {
             "allowOverlap": changes.allow_overlap,
             "removeEmpty": changes.remove_empty,
-            "allowBookedOverlap": changes.allow_overlap,
         }
         await check_overlaps(t, provider_id, [result["session"]["id"]], recheck)
     if result["moved"]:

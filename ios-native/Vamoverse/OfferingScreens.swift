@@ -272,6 +272,7 @@ struct OfferingForm<Header: View>: View {
     @State private var kindSessions: [SessionView] = []
     @State private var pastStart = false
     @State private var overlap: String?
+    @State private var busy: String?
     @State private var overlapChoices: OverlapChoices?
     @State private var overlapRequest: OfferingInput?
     @State private var overlapMove = false
@@ -563,6 +564,12 @@ struct OfferingForm<Header: View>: View {
             }
             Button(overlapChoices?.keep ?? (offering == nil ? "Publish anyway" : "Save anyway")) { retry(removeEmpty: false) }
             Button(overlapChoices?.cancel ?? "Cancel", role: .cancel) {}
+        }
+        .alert(SessionMoveClash.title, isPresented: Binding { busy != nil } set: { if !$0 { busy = nil } }) {
+            Button(offering == nil ? PickTimeLogic.addAnyway : SessionMoveClash.moveAnyway) { retry(removeEmpty: false) }
+            Button(SessionMoveClash.back, role: .cancel) {}
+        } message: {
+            Text(busy ?? "")
         }
         .task {
             tiers = (try? await session.api.run(.listLevels, TierOptionsInput(junior: true)).tiers) ?? []
@@ -1010,6 +1017,11 @@ struct OfferingForm<Header: View>: View {
             overlapRequest = request
             overlapChoices = error.overlapChoices
             overlap = SessionMoveClash.message(for: error)
+            return
+        }
+        if error.reason == "overlap_booked" || error.reason == "clash" {
+            overlapRequest = request
+            busy = error.message
             return
         }
         session.handle(error)

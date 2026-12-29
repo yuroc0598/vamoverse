@@ -274,7 +274,6 @@ class OfferingUpdate(TypedDict):
 
 class OverlapChoice(TypedDict):
     allowOverlap: NotRequired[bool]
-    allowBookedOverlap: NotRequired[bool]
     removeEmpty: NotRequired[bool]
     ignoreKeptOf: NotRequired[str]
     skipEventDays: NotRequired[bool]

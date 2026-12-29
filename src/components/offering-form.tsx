@@ -150,10 +150,11 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
         result = await send(updateOffering, input)
       } catch (error) {
         if (error instanceof ApiError && error.reason === 'move_needed') {
-          const preview = await sendWithQuestions(previewMoveOffering, input)
-          if (preview?.affected.length) setMoving({ text: preview.text, input, form })
+          let agreed: Wish<typeof moveOffering> & { body: object } = input
+          const preview = await sendWithQuestions(previewMoveOffering, input, {}, (body) => { agreed = { ...input, body } })
+          if (preview?.affected.length) setMoving({ text: preview.text, input: agreed, form })
           if (!preview || preview.affected.length) return
-          result = await sendWithQuestions(moveOffering, input)
+          result = await sendWithQuestions(moveOffering, agreed)
         } else result = await sendWithQuestions(updateOffering, input)
       } finally {
         setPublishing(false)

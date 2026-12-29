@@ -68,3 +68,14 @@ it('asks first when somebody is told, and then says which date kept its time', a
   expect(ui.note).toHaveBeenCalledWith(notice)
   expect(page().words).not.toContain(text)
 })
+
+it('takes the answer from before the question who is told into the save', async () => {
+  const agreed = { allowOverlap: true, removeEmpty: true }
+  ui.ask.mockImplementationOnce(async (_operation, input, _say, onAnswer) => {
+    onAnswer({ ...input.body, ...agreed })
+    return { affected: [{ bookingId: 'bkg_1', name: 'Ann' }], text: 'Ann will be told.' }
+  }).mockResolvedValueOnce({ message: 'Saved. Ann was told.', notice: null, keptWithBookings: 0 })
+  await page().save()
+  await page().taps['Save']()
+  expect(ui.ask.mock.calls[1][1]).toMatchObject({ path: { offeringId: 'off_1' }, body: { title: 'Clinic', ...agreed } })
+})

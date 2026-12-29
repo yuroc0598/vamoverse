@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from app.core import clock
 from app.core.db import Db, dry_run, maybe_one, tx
@@ -72,7 +72,7 @@ async def update_offering_flow(db: Db, provider_id: str, offering_id: str, chang
 
 async def move_offering_flow(db: Db, provider_id: str, offering_id: str, changes: MoveOffering) -> MovedOffering:
     given = changes.model_fields_set
-    choice = cast("OverlapChoice", {**choice_of(changes), "allowBookedOverlap": changes.allow_overlap})
+    choice = choice_of(changes)
     from_start = await from_start_of(db, offering_id, changes.from_session_id if "from_session_id" in given else None)
     result = await update_offering(db, provider_id, offering_id, changes, choice, allow_move=True, from_start=from_start)
     await run_effects(db, result["effects"])
@@ -88,7 +88,7 @@ async def move_offering_flow(db: Db, provider_id: str, offering_id: str, changes
 
 async def preview_move_offering(db: Db, provider_id: str, offering_id: str, changes: MoveOffering) -> MovePreview:
     await require_own_offering(db, provider_id, offering_id)
-    choice = cast("OverlapChoice", {**choice_of(changes), "allowBookedOverlap": changes.allow_overlap})
+    choice = choice_of(changes)
     given = changes.model_fields_set
 
     async def _run(t: Db) -> MovePreview:
