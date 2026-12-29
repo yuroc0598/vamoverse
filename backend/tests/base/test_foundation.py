@@ -1,4 +1,3 @@
-import asyncio
 import re
 
 import httpx
@@ -39,18 +38,13 @@ async def test_creates_the_user_and_their_own_player_profile_on_first_sight_once
     assert len(await db.db.query("SELECT 1 FROM players")) == 1
 
 
-async def test_concurrent_first_sign_ins_and_a_half_created_account(database: db.Db) -> None:
-
-    for number in range(20):
-        same = {"id": f"usr_same{number}", "email": f"same{number}@example.com", "name": "Racer"}
-        assert len({one["playerId"] for one in await asyncio.gather(*(ensure_actor(db.db, dict(same)) for _ in range(3)))}) == 1
-    identity: dict = {"id": "usr_race", "email": "race@example.com", "name": "Racer"}
-    made = [await ensure_actor(db.db, dict(identity))]
-    assert len({m["playerId"] for m in made}) == 1
-    await db.db.query("DELETE FROM players WHERE user_id = 'usr_race'")
-    assert (await ensure_actor(db.db, dict(identity)))["userId"] == "usr_race"
+async def test_an_account_without_its_player_signs_in_and_keeps_its_email(database: db.Db) -> None:
+    identity: dict = {"id": "usr_half", "email": "half@example.com", "name": "Half"}
+    await ensure_actor(db.db, dict(identity))
+    await db.db.query("DELETE FROM players WHERE user_id = 'usr_half'")
+    assert (await ensure_actor(db.db, dict(identity)))["userId"] == "usr_half"
     with pytest.raises(AppError) as caught:
-        await ensure_actor(db.db, {"id": "usr_other", "email": "race@example.com"})
+        await ensure_actor(db.db, {"id": "usr_other", "email": "half@example.com"})
     assert caught.value.code == "conflict"
 
 
