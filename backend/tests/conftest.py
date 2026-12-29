@@ -1,5 +1,6 @@
 import os
 import tempfile
+import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from urllib.parse import urlsplit, urlunsplit
@@ -9,9 +10,13 @@ import pytest_asyncio
 from psycopg import AsyncConnection
 
 os.environ["NODE_ENV"] = "test"
+os.environ["TZ"] = "America/Los_Angeles"
 
-from app.core import clock, db, settings
+from app.core import background, clock, db, settings
+from app.core.activity import sink
+from app.domains.connector.mcp.oauth import instance
 from app.migrate import MIGRATIONS, migrate, read_files
+from tests.tables import empty_tables
 
 NEVER = {
     "in a camp for a price, nothing owed or paid": (
@@ -27,7 +32,7 @@ NEVER = {
     ),
 }
 
-TABLES = "SELECT string_agg(format('%I', tablename), ', ') AS names FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'"
+time.tzset()
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +40,9 @@ def _nothing_stays() -> Iterator[None]:
     yield
     settings.override(None)
     clock.pin(None)
+    if sink._timer:
+        sink._timer.cancel()
+    sink._timer, sink._rows = None, []
 
 
 def _server() -> str:
@@ -51,6 +59,7 @@ async def _migrated() -> AsyncIterator[None]:
     server, name = _server(), f"vamo_test_{uuid.uuid4().hex[:12]}"
     async with await AsyncConnection.connect(server, autocommit=True) as admin:
         await admin.execute(f"CREATE DATABASE {name}".encode())
+        await admin.execute(f"ALTER DATABASE {name} SET synchronous_commit = off".encode())
         os.environ["DATABASE_URL"] = urlunsplit(urlsplit(server)._replace(path=f"/{name}"))
         async with db.opened(10):
             await migrate(read_files(MIGRATIONS))
@@ -60,8 +69,10 @@ async def _migrated() -> AsyncIterator[None]:
 
 @pytest_asyncio.fixture
 async def database(_migrated: None) -> AsyncIterator[db.Db]:
-    [tables] = await db.db.query(TABLES)
-    await db.db.query(f"TRUNCATE {tables['names']} CASCADE")
+    await sink.settle_activity()
+    await background.settle()
+    await empty_tables()
+    instance._limits.clear()
     yield db.db
     found = {state: await db.db.query(sql) for state, sql in NEVER.items()}
     assert not any(found.values()), {state: rows for state, rows in found.items() if rows}

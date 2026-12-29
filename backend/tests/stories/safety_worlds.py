@@ -1,18 +1,19 @@
 import json
 import re
-from datetime import UTC, date, timedelta
+from datetime import UTC, timedelta
 
 import httpx
 
 from app.core import db, settings
+from tests import world
 from tests.operations import OPERATIONS
 from tests.stories.conftest import business_at, fresh_phone, keyed, onboard_coach, onboard_player, signup
 
 OPS_BY_NAME = {operation.name: operation for operation in OPERATIONS}
 
-SATURDAY = (date.today() + timedelta(days=(5 - date.today().weekday()) % 7 or 7)).isoformat()
-DAY2 = (date.today() + timedelta(days=9)).isoformat()
-DAY5 = (date.today() + timedelta(days=13)).isoformat()
+SATURDAY = world.in_days((6 - world.api_weekday(world.today()) + 7) % 7 or 7)
+DAY2 = world.in_days(9)
+DAY5 = world.in_days(13)
 TABLES_SQL = "SELECT string_agg(format('%I', tablename), ', ') AS names FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'"
 
 
@@ -93,9 +94,14 @@ async def build_world(api: httpx.AsyncClient) -> dict:
     junior.update({"displayName": "Max Chen", "birthYear": 2016, "gender": "male"})
     w["junior2"] = (await post(api, "/v1/players", w["maya"], junior))["id"]
     maya, sam, ken = w["maya"], w["sam"], w["ken"]
-    main = (await post(api, "/v1/coach/offerings", coach, series("Saturday Clinic", "10:00", ["venmo", "cash"], w["court"], extra={"repeatWeekdays": [6]})))[
-        "offering"
-    ]
+    main = (
+        await post(
+            api,
+            "/v1/coach/offerings",
+            coach,
+            series("Saturday Clinic", "10:00", ["venmo", "cash"], w["court"], day=world.today(), extra={"repeatWeekdays": [6]}),
+        )
+    )["offering"]
     w["offering"] = main["id"]
     w["stop_offering"] = (await offer(api, coach, w["court"], "Sunday Clinic", "14:00", ["venmo", "cash"]))["id"]
     friday = (await offer(api, coach, w["court"], "Friday Clinic", "16:00", ["venmo", "cash"]))["id"]
@@ -163,6 +169,7 @@ async def build_world(api: httpx.AsyncClient) -> dict:
     w["member"] = next(m for m in members["members"] if not m.get("me"))["ref"]
     w["spare_request"] = (await post(api, "/v1/connection-requests", ken, {"userId": w["maya_user"]}))["requestId"]
     await post(api, f"/v1/connection-requests/{w['spare_request']}/accept", maya, {})
+    await post(api, f"/v1/coach/sessions/{w['cancel_session']}/invites", coach, {"playerId": w["maya_player"]})
     todos = await get(api, "/v1/todo", maya)
     w["todo"] = todos["cards"][0]["id"]
     for owner, ref in ((coach, "ref-alex"), (w["intruder_coach"], "ref-ben")):
@@ -239,6 +246,44 @@ async def build_world(api: httpx.AsyncClient) -> dict:
     occurrence = next(o for d in listed["days"] if d["date"] == DAY2 for o in d["occurrences"])
     w["occurrence"] = occurrence["key"]
     w["occspan"] = {"startsAt": occurrence["source"]["startsAt"], "endsAt": occurrence["source"]["endsAt"]}
+    w["agent"] = "claude"
+    await db.db.query(
+        "INSERT INTO assistant_grants (user_id, client_id, client_name, scopes, roles) VALUES ($1, 'claude', 'Claude', $2, $3)",
+        [w["maya_user"], ["read", "write"], ["player"]],
+    )
+    await db.db.query(
+        "INSERT INTO assistant_pending_actions (id, user_id, thread_id, actions, expires_at) VALUES ('act_safety1', $1, $2, $3, now() + interval '1 hour')",
+        [w["maya_user"], w["thread"], json.dumps([{"description": "Look up Sunday hours", "command": "noop", "input": {}}])],
+    )
+    w["action"] = "act_safety1"
+    png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    uploaded = await api.put(f"/v1/players/{w['junior']}/photo", headers=maya, json={"image": png})
+    assert uploaded.status_code == 200, uploaded.text[:200]
+    w["junior_photo"] = uploaded.json()["photoUrl"]
+    group = await post(api, "/v1/coach/groups", coach, {"name": "Pins", "playerIds": [ken_player]})
+    w["group_thread"] = group["threadId"]
+    gmsg = await post(api, f"/v1/threads/{w['group_thread']}/messages", coach, {"body": "Pin this"})
+    w["pin"] = (await post(api, f"/v1/threads/{w['group_thread']}/pinned-messages", coach, {"messageId": gmsg["id"]}))["pinId"]
+    phone_invite = await post(api, f"/v1/host/events/{w['event']}/options/{w['option']}/phone-invites", coach, {"phone": "+14155550097", "name": "Zed"})
+    w["event_invite"] = phone_invite["inviteId"]
+    card_offering = (await offer(api, coach, w["court"], "Hold Clinic", "18:00", ["card"]))["id"]
+    hold_session = next(s for s in (await get(api, "/v1/sessions", maya, {"limit": 40}))["items"] if s["offeringId"] == card_offering)["id"]
+    w["hold_booking"] = (await post(api, "/v1/bookings", sam, {"sessionId": hold_session, "playerIds": [w["sam_player"]], "method": "card"}))["booking"]["id"]
+    await post(api, f"/v1/bookings/{w['hold_booking']}/checkout", sam, {})
+    w["hold_event"] = (await post(api, "/v1/host/events", coach, camp("Hold Camp", "adults", ["card"], [{"label": "Whole", "priceCents": 5000}])))["event"][
+        "id"
+    ]
+    await post(api, f"/v1/host/events/{w['hold_event']}/publish", coach, {})
+    hold_option = (await get(api, f"/v1/host/events/{w['hold_event']}", coach))["options"][0]["id"]
+    w["hold_registration"] = (
+        await post(
+            api,
+            f"/v1/events/{w['hold_event']}/registrations",
+            sam,
+            {"optionId": hold_option, "playerId": w["sam_player"], "photoConsent": True, "method": "card"},
+        )
+    )["registration"]["id"]
+    await post(api, f"/v1/registrations/{w['hold_registration']}/checkout", sam, {})
     return w
 
 
@@ -272,6 +317,9 @@ PLACE_DEFAULT = {
     "broadcastId": "broadcast",
     "inviteId": "share_text",
     "changeId": "change",
+    "actionId": "action",
+    "clientId": "agent",
+    "pinId": "pin",
 }
 
 CASES = [
@@ -308,6 +356,14 @@ CASES = [
     (["getTodoItem"], "itemId", "todo", ("sam", "maya")),
 ]
 SPECIAL_USE = {name: {place: key} for names, place, key, _ in CASES for name in names}
+SPECIAL_USE.update(
+    {
+        "cancelEventInvite": {"inviteId": "event_invite"},
+        "releaseBookingCheckout": {"bookingId": "hold_booking"},
+        "releaseRegistrationCheckout": {"registrationId": "hold_registration"},
+        "unpinMessage": {"threadId": "group_thread", "pinId": "pin"},
+    }
+)
 SPECIAL_SIDES = {name: sides for names, _, _, sides in CASES for name in names if sides}
 SPECIAL_SIDES.update(
     {
@@ -318,6 +374,9 @@ SPECIAL_SIDES.update(
         "setPlayerPhoto": ("sam", "maya"),
         "removePlayerPhoto": ("sam", "maya"),
         "listLessons": ("sam", "maya"),
+        "releaseBookingCheckout": ("maya", "sam"),
+        "releaseRegistrationCheckout": ("maya", "sam"),
+        "unpinMessage": ("ken", "coach"),
     }
 )
 
@@ -377,6 +436,8 @@ SNAPSHOTS = {
     "broadcastId": ("GET", "/v1/coach/broadcasts/{v}", "coach"),
     "inviteId": ("GET", "/v1/share/text-invites", "owner"),
     "changeId": ("GET", "/v1/coach/move-requests/{v}", "coach"),
+    "actionId": ("GET", "/v1/assistant/messages", "owner"),
+    "clientId": ("GET", "/v1/ai-agents", "owner"),
 }
 for _place in ("dayId", "optionId", "hostId"):
     SNAPSHOTS[_place] = SNAPSHOTS["eventId"]

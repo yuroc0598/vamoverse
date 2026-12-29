@@ -11,7 +11,7 @@ import { ask } from '@/web/ask'
 import { addAvailability, blockTime, editAvailability, listAvailability, removeAvailability, addTimeOff, addCourt, listCourts, removeCourt } from '@/api/sdk.gen'
 import type { AvailabilityWrite } from '@/api/types.gen'
 import { addDays, zonedToUtc } from '@/lib/time'
-import { daysFromToday } from '../helpers/days'
+import { daysFromToday, nextFallBack } from '../helpers/days'
 import type { ProviderActor } from '../helpers/factories'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
 import { outcomeOf, type AddInput, type BlockInput, type EditInput, type RemoveInput, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
@@ -38,6 +38,7 @@ vi.mock('next/headers', () => ({
 
 const LA = 'America/Los_Angeles'
 const D = daysFromToday(3)
+const FALL = nextFallBack()
 const iso = (date: string, time: string) => zonedToUtc(date, time, LA).toISOString()
 
 async function coach(opts: { minutes?: number | null } = {}) {
@@ -319,8 +320,6 @@ describe('inline refusals keep the form, the selection and the data', () => {
 })
 
 describe('repeated hour on the real server', () => {
-  const FALL = '2027-11-07'
-
   it('a span that crosses both folds is accepted, and the second-fold start is refused on the start field with nothing remapped', async () => {
     const { c } = await coach()
     const ui = await session(c, [FALL])
@@ -363,7 +362,7 @@ describe('the mounted grid, rendered from the real read', () => {
 
   it('Week scrolls sideways with a fixed gutter and one readable column per day, and a clock-change day links to its Day view', async () => {
     const { c } = await coach()
-    const start = '2027-11-03'
+    const start = addDays(FALL, -4)
     const week = Array.from({ length: 7 }, (_, i) => addDays(start, i))
     const ui = await session(c, week)
     const html = renderToStaticMarkup(createElement(CalendarGrid, props(ui, await sourcesFor(c, week), 'week')))
@@ -372,7 +371,7 @@ describe('the mounted grid, rendered from the real read', () => {
     expect(html).toContain('sticky left-0')
     expect((html.match(/<section /g) ?? []).length).toBe(7)
     expect(html.match(/<section class="min-w-0 flex-1 basis-0/g)).toHaveLength(7)
-    expect(html).toContain('/calendar?view=day&amp;date=2027-11-07')
+    expect(html).toContain(`/calendar?view=day&amp;date=${FALL}`)
     const plain = Array.from({ length: 7 }, (_, i) => addDays(D, i))
     const ui2 = await session(c, plain)
     const html2 = renderToStaticMarkup(createElement(CalendarGrid, props(ui2, await sourcesFor(c, plain), 'week')))

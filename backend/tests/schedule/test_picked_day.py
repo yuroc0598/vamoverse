@@ -44,7 +44,6 @@ async def test_picked_day_holds_when_clocks_change(database: db.Db) -> None:
     assert teacher["providerId"] is not None
     lesson = await world.lesson(teacher, audience="all", capacity=8, title="DST clinic", startDate=world.in_days(2), startTime="18:00")
     [srow] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id LIMIT 1", [lesson["offering"]["id"]])
-    spring = await edit_svc.update_session_flow(teacher["providerId"], srow["id"], UpdateSession(date="2027-03-14", start_time="01:30"))
-    assert str(time_.zoned_parts(spring["session"]["startsAt"], CA)["date"]) == "2027-03-14"
-    autumn = await edit_svc.update_session_flow(teacher["providerId"], srow["id"], UpdateSession(date="2027-11-07", start_time="01:30"))
-    assert str(time_.zoned_parts(autumn["session"]["startsAt"], CA)["date"]) == "2027-11-07"
+    for day in (world.next_spring_forward(), world.next_fall_back()):
+        moved = await edit_svc.update_session_flow(teacher["providerId"], srow["id"], UpdateSession(date=day, start_time="01:30"))
+        assert str(time_.zoned_parts(moved["session"]["startsAt"], CA)["date"]) == day

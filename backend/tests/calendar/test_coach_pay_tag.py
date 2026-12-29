@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import timedelta
 
 from app.core import db
 from app.domains.calendar.service.coach_week import pay_tag_of, reported_by
@@ -39,8 +39,7 @@ async def test_reported_sessions_list_until_confirmed(database: db.Db) -> None:
     await db.db.query("UPDATE players SET tier = 'intermediate' WHERE id = $1", [junior["id"]])
     placed = await world.booked(parent, s["id"], playerIds=[junior["id"]])
     booking_id = placed["booking"]["id"]
-    start = datetime(2026, 1, 1, tzinfo=UTC)
-    end = datetime(2027, 6, 1, tzinfo=UTC)
+    start, end = world.now_utc() - timedelta(days=300), world.now_utc() + timedelta(days=300)
     assert await reported_by(db.db, teacher["providerId"], start, end) == set()
     await db.db.query(
         "UPDATE bookings SET payment_status = 'due', pay_method = 'venmo', sent_method = 'venmo', sent_at = now(), sent_cents = 3000 WHERE id = $1",

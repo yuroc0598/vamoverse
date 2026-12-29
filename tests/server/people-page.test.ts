@@ -112,9 +112,7 @@ describe('a student’s page', () => {
     const client = await as(alex)(getClient, { path: { playerId: maya } })
     const clinic = client.lessons.find((r) => r.title === '3.5 Doubles Clinic')!
     const [lastDone] = client.history
-    const [{ startsAt }] = await db.query<{ startsAt: string }>(`SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [lastDone.sessionId])
-    const year = (at: Date | string) => new Date(at).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric' })
-    const lastDay = `${shortDate(lastDone.dateText)}${year(startsAt) === year(new Date()) ? '' : `, ${year(startsAt)}`}`
+    const lastDay = shortDate(lastDone.dateText)
     const html = await pageOf(alex, PersonPage, maya)
     expect(html).toContain('>Upcoming<')
     expect(html).not.toContain('>Coming up<')

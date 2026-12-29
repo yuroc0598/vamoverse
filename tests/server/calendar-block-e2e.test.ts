@@ -11,7 +11,7 @@ import { ask } from '@/web/ask'
 import { addAvailability, blockTime, editAvailability, listAvailability, removeAvailability, listTimeOff, addCourt, getCoachDays, listCoaches, listSessions } from '@/api/sdk.gen'
 import type { AvailabilityWrite } from '@/api/types.gen'
 import { addDays, zonedToUtc } from '@/lib/time'
-import { daysFromToday } from '../helpers/days'
+import { daysFromToday, nextFallBack } from '../helpers/days'
 import type { ProviderActor } from '../helpers/factories'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
 import { outcomeOf, type AddInput, type BlockInput, type EditInput, type RemoveInput, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
@@ -243,16 +243,16 @@ describe('Block this time: Weekly and the repeated hour', () => {
 
   it('a once block in the SECOND repeated hour is stored exactly and shown with its own offset, never remapped', async () => {
     const c = await coach()
-    const FALL = '2027-11-07'
+    const FALL = nextFallBack()
     const ui = await session(c, [FALL])
     const frame = dayFrame(FALL, LA)
     const draft: BlockDraft = { ...draftForBlock(frame, 150), startWall: '01:30', startPass: 2, endWall: '02:30', endPass: null }
-    const { outcome } = await ui.block(draft, Date.parse('2027-10-01T00:00:00Z'))
+    const { outcome } = await ui.block(draft, Date.now())
     expect(outcome).toMatchObject({ ok: true })
     expect(ui.busy(FALL)).toHaveLength(1)
-    expect(ui.busy(FALL)[0].startsAt.toISOString()).toBe('2027-11-07T09:30:00.000Z')
+    expect(ui.busy(FALL)[0].startsAt.toISOString()).toBe(`${FALL}T09:30:00.000Z`)
     expect(ui.busy(FALL)[0].startOffset).toMatch(/^[+−-]?\d{1,2}:\d{2}$|GMT/)
     const sent = (ui.spy.at(-1)!.wish as { body: { startsAt: string } }).body
-    expect(sent.startsAt).toBe('2027-11-07T09:30:00.000Z')
+    expect(sent.startsAt).toBe(`${FALL}T09:30:00.000Z`)
   })
 })

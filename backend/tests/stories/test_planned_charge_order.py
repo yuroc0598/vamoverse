@@ -57,8 +57,8 @@ async def _finish(api: httpx.AsyncClient, teacher: dict, session_id: str, bids: 
     for b in bids:
         marked = await api.put(f"/v1/coach/bookings/{b}/attendance", headers=coach, json={"outcome": "attended"})
         assert marked.status_code == 200, marked.text[:200]
-    pays = await db.db.query("SELECT amount_cents AS a, processing_fee_cents AS f FROM payments WHERE booking_id = ANY($1) ORDER BY amount_cents", [bids])
-    return [(p["a"], p["f"]) for p in pays]
+    pays = await db.db.query("SELECT amount_cents AS a, processing_fee_cents AS f FROM payments WHERE booking_id = ANY($1)", [bids])
+    return sorted((p["a"], p["f"]) for p in pays)
 
 
 async def test_two_children_after_session_both(api: httpx.AsyncClient) -> None:

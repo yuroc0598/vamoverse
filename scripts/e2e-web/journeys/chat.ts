@@ -93,7 +93,7 @@ export const chatJourney: Journey = {
       const playerMsg = driver.page.locator('li[data-msg]', { hasText: 'Player here, thanks!' }).first()
       await playerMsg.click({ button: 'right' })
       await driver.clickText('button', /pin/i)
-      await driver.page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => undefined)
+      await driver.page.locator('[data-pinbar]').waitFor({ timeout: 30_000 })
       await playerMsg.click({ button: 'right' })
       await driver.waitText('Unpin', { timeout: 30_000 })
       await driver.page.keyboard.press('Escape')
