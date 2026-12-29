@@ -35,6 +35,13 @@ def _slots_on(spec: RecurrenceSpec, date: str) -> list[Occurrence]:
     return out
 
 
+def check_ends_by_midnight(spec: RecurrenceSpec) -> None:
+    from app.domains.bookings.service.request_offers import check_midnight
+
+    last = _slots_on(spec, spec["startDate"])[-1]
+    check_midnight(last["startsAt"], last["endsAt"], spec["timezone"])
+
+
 def expand(spec: RecurrenceSpec, from_: str, through: str) -> list[Occurrence]:
     first = from_ if from_ > spec["startDate"] else spec["startDate"]
     last = spec["endDate"] if spec["endDate"] and spec["endDate"] < through else through

@@ -16,6 +16,7 @@ from app.domains.bookings.service.cancelling import cancel_session
 from app.domains.bookings.service.moves import mark_moved_by_coach, record_moved_from
 from app.domains.bookings.service.placing import place_booking
 from app.domains.bookings.service.records import lock_session
+from app.domains.bookings.service.request_offers import check_midnight
 from app.domains.bookings.types import SeatAsk
 from app.domains.chat.service.group_events import post_group_lesson_moved
 from app.domains.schedule.repo import offering_edit as repo
@@ -85,6 +86,7 @@ async def _move_booked(flow: MoveBooked) -> None:
         ):
             flow.notices.append(stuck_line(f["startsAt"], starts_at, clock.business_now(), flow.current["timezone"]))
             continue
+        check_midnight(starts_at, ends_at, flow.current["timezone"])
         await flow.t.query(repo.UPDATE_MOVED_SQL, [f["id"], starts_at, ends_at])
         moved.append(f["id"])
         moved_from[f["id"]] = f["startsAt"]

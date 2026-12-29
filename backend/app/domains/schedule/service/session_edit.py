@@ -14,6 +14,7 @@ from app.domains.bookings.service.booking_updates import post_booking_moved_upda
 from app.domains.bookings.service.moves import notify_court_changed, notify_session_moved
 from app.domains.bookings.service.place_moved import record_new_place
 from app.domains.bookings.service.records import lock_session
+from app.domains.bookings.service.request_offers import check_midnight
 from app.domains.bookings.service.waitlist_preview import moving_in
 from app.domains.chat.service.group_events import post_group_court_changed, post_group_lesson_moved
 from app.domains.coaches.service.courts import get_court
@@ -172,6 +173,8 @@ async def update_session(db: Db, provider_id: str, session_id: str, changes: Upd
     starts_at, ends_at, moved = _move_bounds(current, changes)
     if moved and clock.ms(starts_at) <= clock.ms(clock.business_now()):
         raise fail.bad_request("Pick a time in the future.")
+    if moved:
+        check_midnight(starts_at, ends_at, current["timezone"])
     if moved and not allow_move and await maybe_one(db, repo.OPEN_BOOKING_SQL, [current["id"], list(OPEN_STATUSES)]):
         raise fail.conflict(MOVE_COPY["needPreview"], {"reason": "move_needed", "preview": "session", "id": current["id"]})
     if moved and await maybe_one(db, repo.TAKEN_AT_SQL, [current["offeringId"], starts_at, current["id"]]):

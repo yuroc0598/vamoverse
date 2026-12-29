@@ -33,10 +33,11 @@ from app.domains.schedule.service.offerings import (
     get_offering,
     require_own_offering,
     students_of,
+    to_spec,
     validate,
 )
 from app.domains.schedule.service.overlap import check_overlaps
-from app.domains.schedule.service.recurrence import GENERATION_HORIZON_DAYS
+from app.domains.schedule.service.recurrence import GENERATION_HORIZON_DAYS, check_ends_by_midnight
 from app.domains.schedule.service.series_notice import names_of
 from app.domains.schedule.types import AdoptFresh, EndOnly, FinishUpdate, MoveBooked, Offering, RebuildInvite
 from app.shared import time as ttime
@@ -98,6 +99,8 @@ async def _prepare_offering_update(
     time_only = schedule_changed and all(k in ("startTime", "durationMinutes") or codec.text(new[k]) == codec.text(current[k]) for k in SCHEDULE_KEYS)
     move_booked = current["visibility"] == "invite" and time_only
     end_only = schedule_changed and all(k == "endDate" or codec.text(new[k]) == codec.text(current[k]) for k in SCHEDULE_KEYS)
+    if schedule_changed and not end_only:
+        check_ends_by_midnight(to_spec(new))
     if (
         schedule_changed
         and not end_only
