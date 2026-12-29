@@ -27,7 +27,7 @@ from app.domains.schedule.service.offering_move import (
 )
 from app.domains.schedule.service.offering_reshape import _adopt_fresh, _booked_by, _end_only, _move_booked, _rebuild_invite
 from app.domains.schedule.service.offerings import (
-    cancelled_days,
+    days_taken_out,
     event_overlaps,
     generate_sessions,
     get_offering,
@@ -125,6 +125,14 @@ async def _detach_and_regrow(t: Db, provider_id: str, offering_id: str, current:
     return len(kept)
 
 
+async def _days_left_out(t: Db, current: Offering, new: Offering) -> set[str]:
+    left_out = await days_taken_out(t, current)
+    if not new["repeatWeekdays"] and (current["repeatWeekdays"] or new["startDate"] != current["startDate"]):
+        left_out.discard(new["startDate"])
+        await t.query(repo.DELETE_SKIP_SQL, [current["id"], new["startDate"]])
+    return left_out
+
+
 async def _booked_before(t: Db, offering_id: str, schedule_changed: bool) -> list[SessionView]:
     if schedule_changed:
         return []
@@ -199,7 +207,7 @@ async def apply_offering_update(
 
     await t.query(ADVISORY_LOCK, [provider_id])
     since = (await t.query(repo.CLOCK_SQL, []))[0]["since"]
-    skip_days, before = await cancelled_days(t, current), await _booked_before(t, offering_id, schedule_changed)
+    skip_days, before = await _days_left_out(t, current, new), await _booked_before(t, offering_id, schedule_changed)
     await update_row(
         t,
         "offerings",
