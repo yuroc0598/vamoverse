@@ -31,7 +31,19 @@ describe('the clash question', () => {
       .mockResolvedValueOnce({ ok: true })
     const out = await sendWithQuestions(operation as never, { body: { a: 1 }, query: {} })
     expect(out).toEqual({ ok: true })
-    expect(operation.mock.calls[1][0].body).toEqual({ a: 1, allowOverlap: true })
+    expect(operation.mock.calls[1][0].body).toEqual({ a: 1, allowOverlap: true, removeEmpty: false })
+  })
+
+  it('keeps every date once a booking came in after Remove it', async () => {
+    choose.mockResolvedValueOnce('remove').mockResolvedValueOnce('move')
+    const operation = vi.fn()
+      .mockRejectedValueOnce(new ApiError('open', 409, 'conflict', { reason: 'overlap_empty', choices: { remove: 'Remove it and publish', keep: 'Keep both and publish', cancel: 'Cancel' } }))
+      .mockRejectedValueOnce(new ApiError('booked', 409, 'conflict', { reason: 'overlap_booked' }))
+      .mockResolvedValueOnce({ ok: true })
+    const answers = vi.fn()
+    expect(await sendWithQuestions(operation as never, { body: { a: 1 }, query: {} }, {}, answers)).toEqual({ ok: true })
+    expect(operation.mock.calls.map(([wish]) => wish.body)).toEqual([{ a: 1 }, { a: 1, allowOverlap: true, removeEmpty: true }, { a: 1, allowOverlap: true, removeEmpty: false }])
+    expect(answers.mock.calls.map(([body]) => body)).toEqual([{ a: 1, allowOverlap: true, removeEmpty: true }, { a: 1, allowOverlap: true, removeEmpty: false }])
   })
 
   it('asks nothing else with a note', async () => {

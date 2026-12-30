@@ -17,9 +17,11 @@ from app.domains.events.repo import invitations as repo
 from app.domains.events.repo.pairing import DRAW_EXISTS
 from app.domains.events.repo.signing_up import TELL_PAYER
 from app.domains.events.service.events import event_span, require_event_row
+from app.domains.events.service.links import registration_path
 from app.domains.events.service.registration_records import lock_registration, notify_booker, require_registration
 from app.domains.events.service.views import eligibility_for, limits_for, list_options
 from app.domains.events.service.waitlist import promote_event_waitlist
+from app.domains.notifications.service.outbox import enqueue
 from app.domains.students.service.blocks import either_blocked, is_blocked, provider_user_id, require_can_reach, require_report_pair_not_blocked
 from app.domains.students.service.importing import remove_invite
 from app.shared.names import first_name
@@ -166,6 +168,17 @@ async def _send_invite(
                 "who": "you",
             },
             "subject": {"type": "registration", "id": reg_id},
+        },
+    )
+    await enqueue(
+        t,
+        {
+            "userId": names["family_user_id"],
+            "kind": "invite.event",
+            "title": f"{names['coach']} invited you to {event['title']}{f' for {names["kid"]}' if names['is_junior'] else ''}",
+            "body": f"{event['title']} is holding a spot for {player['displayName']}. Sign up when ready.",
+            "link": registration_path(reg_id),
+            "dedupeKey": f"invite:{reg_id}",
         },
     )
     if join_invite:

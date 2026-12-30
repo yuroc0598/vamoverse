@@ -282,7 +282,8 @@ public struct FindEnrolledPlayer: Decodable, Sendable, Equatable {
 public struct InvitedPlayer: Codable, Sendable, Equatable {
     public let playerId: String
     public let name: String
-    public let bookingId: String
+    public let bookingId: String?
+    public let registrationId: String?
     public let inviteLink: String
     public let holdUntil: String?
     public let holdText: String

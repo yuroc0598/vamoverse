@@ -74,11 +74,11 @@ const QUESTIONS: Record<string, { picks: string[]; labels?: Record<string, strin
   holidays: { picks: ['skip', 'keep'], answer: (picked) => ({ holidays: picked }) },
   overlap_event: { picks: ['skip', 'cancel'], answer: (picked) => (picked === 'skip' ? { skipEventDays: true } : null) },
   overlap_empty: { picks: ['remove', 'keep', 'cancel'], answer: (picked) => (picked === 'cancel' ? null : { allowOverlap: true, removeEmpty: picked === 'remove' }) },
-  overlap_booked: { picks: ['move', 'cancel'], labels: { move: 'Move anyway', cancel: 'Back' }, title: 'You’re busy then', answer: (picked) => (picked === 'move' ? { allowOverlap: true } : null) },
-  clash: { picks: ['add', 'cancel'], labels: { add: 'Add anyway', cancel: 'Back' }, title: 'You’re busy then', note: LESSON_PICK_COPY.clashStays, answer: (picked) => (picked === 'add' ? { allowOverlap: true } : null) },
+  overlap_booked: { picks: ['move', 'cancel'], labels: { move: 'Move anyway', cancel: 'Back' }, title: 'You’re busy then', answer: (picked) => (picked === 'move' ? { allowOverlap: true, removeEmpty: false } : null) },
+  clash: { picks: ['add', 'cancel'], labels: { add: 'Add anyway', cancel: 'Back' }, title: 'You’re busy then', note: LESSON_PICK_COPY.clashStays, answer: (picked) => (picked === 'add' ? { allowOverlap: true, removeEmpty: false } : null) },
 }
 
-export async function sendWithQuestions<F extends Operation>(operation: F, wish: Wish<F> & { body: object }, say: Record<string, string> = {}): Promise<Answer<F> | undefined> {
+export async function sendWithQuestions<F extends Operation>(operation: F, wish: Wish<F> & { body: object }, say: Record<string, string> = {}, onAnswer?: (body: object) => void): Promise<Answer<F> | undefined> {
   let asked = wish
   for (;;) {
     try {
@@ -94,6 +94,7 @@ export async function sendWithQuestions<F extends Operation>(operation: F, wish:
       const answer = picked ? question.answer(picked) : null
       if (!answer) return undefined
       asked = { ...asked, body: { ...asked.body, ...answer } }
+      onAnswer?.(asked.body)
     }
   }
 }

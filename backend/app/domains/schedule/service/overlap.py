@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -94,21 +95,21 @@ async def _event_days(t: Db, provider_id: str, session_ids: list[str], choice: O
     )
 
 
-async def check_overlaps(t: Db, provider_id: str, session_ids: list[str], choice: OverlapChoice) -> list[str]:
-    if not session_ids:
+async def check_overlaps(t: Db, provider_id: str, session_ids: list[str], choice: OverlapChoice, moved: Sequence[str] = ()) -> list[str]:
+    if not session_ids and not moved:
         return []
     await t.query(repo.ADVISORY_LOCK, [provider_id])
     skipped = await _event_days(t, provider_id, session_ids, choice) if choice.get("events") else []
-    session_ids = [id for id in session_ids if id not in skipped]
-    if not session_ids:
+    dates = [*moved, *(id for id in session_ids if id not in skipped)]
+    if not dates:
         return skipped
-    locked = await t.query(repo.LOCKED_SQL, [provider_id, session_ids, choice.get("ignoreKeptOf")])
+    locked = await t.query(repo.LOCKED_SQL, [provider_id, dates, choice.get("ignoreKeptOf")])
     ids = list(dict.fromkeys(r["id"] for r in locked))
     if not ids:
         return skipped
     clashes = await t.query(repo.CLASHES_SQL, [ids, clock.business_now()])
     booked = next((c for c in clashes if c["names"]), next((c for c in clashes if c["people"]), None))
-    if booked is not None and not choice.get("allowBookedOverlap"):
+    if booked is not None and (choice.get("removeEmpty") or not choice.get("allowOverlap")):
         with_names = f" {_WITH} {booked['names']}" if booked["names"] else ""
         raise fail.conflict(
             f"You already have {booked['title']}{with_names} at {_when_text(booked)}. {OVERLAP_COPY['pickAnother']}",

@@ -10,9 +10,10 @@ from app.domains.accounts.service.players import get_player
 from app.domains.chat.service.threads import create_thread_rows_in_tx, settle_aliases
 from app.domains.connections.service.connections import is_connected, require_connected_player
 from app.domains.schedule.repo import commands as command_repo
-from app.domains.schedule.service.offerings import create_offering
+from app.domains.schedule.service.offerings import create_offering, to_spec
 from app.domains.schedule.service.overlap import check_holidays, check_overlaps
 from app.domains.schedule.service.phone_invites import hold_for_phone, invite_to_lessons, player_with_phone, refuse_own_number, text_invite
+from app.domains.schedule.service.recurrence import check_ends_by_midnight
 from app.domains.schedule.service.series_notice import names_of
 from app.domains.students.service.blocks import either_blocked, is_blocked, require_can_reach
 from app.shared.phone import format_phone
@@ -66,14 +67,6 @@ async def load_invitee(db: Db, provider_id: str, user_id: str, data: NewOffering
     }
 
 
-async def _check_first_window_midnight(t: Db, provider_id: str, session_id: str) -> None:
-    from app.domains.bookings.service.request_offers import check_midnight
-    from app.domains.coaches.service.profile import provider_time_zone
-
-    [first] = await t.query(command_repo.FIRST_SESSION_WINDOW_SQL, [session_id])
-    check_midnight(first["startsAt"], first["endsAt"], await provider_time_zone(t, provider_id))
-
-
 async def _clash_message(t: Db, provider_id: str, clash: dict[str, Any]) -> str:
     from app.domains.coaches.service.profile import provider_time_zone
 
@@ -94,7 +87,7 @@ async def _create_sessions(t: Db, provider_id: str, data: NewOffering, offering:
         [first] = await t.query(command_repo.FIRST_SESSION_WINDOW_SQL, [kept[0]])
         await validate_pick_time(t, provider_id, first["startsAt"], first["endsAt"], data.allow_overlap)
     elif kept:
-        await _check_first_window_midnight(t, provider_id, kept[0])
+        check_ends_by_midnight(to_spec(offering))
     try:
         skipped = await check_overlaps(
             t,
@@ -102,7 +95,6 @@ async def _create_sessions(t: Db, provider_id: str, data: NewOffering, offering:
             kept,
             {
                 "allowOverlap": data.allow_overlap,
-                "allowBookedOverlap": data.allow_overlap,
                 "removeEmpty": data.remove_empty,
                 "skipEventDays": data.skip_event_days,
                 "events": True,

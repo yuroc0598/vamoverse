@@ -89,7 +89,7 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp', st
   const zone = initial?.timezone ?? defaults.timezone
   const [f, setF] = useState({
     title: initial?.title ?? '', description: initial?.description ?? '', audience: initial?.audience ?? 'adults',
-    courtId: initial?.courtId ?? defaults.defaultCourtId ?? defaults.courts[0]?.id ?? '', locationName: initial?.locationName ?? '', locationNote: initial?.locationNote ?? '',
+    courtId: initial ? initial.courtId ?? '' : defaults.defaultCourtId ?? defaults.courts[0]?.id ?? '', locationName: initial?.locationName ?? '', locationNote: initial?.locationNote ?? '',
     free: initial ? !initial.methods.length : false,
     methods: initial?.methods ?? defaults.methodChoices.filter((c) => c.allowed).map((c) => c.value),
     capacity: isMatch ? String(initial?.capacity ?? 20) : String(initial?.capacity ?? ''), ageMin: initial?.ageMin?.toString() ?? '', ageMax: initial?.ageMax?.toString() ?? '',

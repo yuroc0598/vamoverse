@@ -197,7 +197,8 @@ class EnrolledPlayer(TypedDict):
 class InvitedPlayer(TypedDict):
     playerId: str
     name: str
-    bookingId: str
+    bookingId: str | None
+    registrationId: str | None
     inviteLink: str
     holdUntil: Instant | None
     holdText: str
@@ -426,6 +427,8 @@ class CampCard(TypedDict):
     booked: bool
     enrolled: list[EnrolledPlayer]
     offeredPlayers: list[OfferedPlayer]
+    invited: bool
+    invitedPlayers: list[InvitedPlayer]
     levelText: str | None
     kidsOnly: bool
     spotsText: str | None

@@ -27,16 +27,17 @@ from app.domains.schedule.service.offering_move import (
 )
 from app.domains.schedule.service.offering_reshape import _adopt_fresh, _booked_by, _end_only, _move_booked, _rebuild_invite
 from app.domains.schedule.service.offerings import (
-    cancelled_days,
+    days_taken_out,
     event_overlaps,
     generate_sessions,
     get_offering,
     require_own_offering,
     students_of,
+    to_spec,
     validate,
 )
 from app.domains.schedule.service.overlap import check_overlaps
-from app.domains.schedule.service.recurrence import GENERATION_HORIZON_DAYS
+from app.domains.schedule.service.recurrence import GENERATION_HORIZON_DAYS, check_ends_by_midnight
 from app.domains.schedule.service.series_notice import names_of
 from app.domains.schedule.types import AdoptFresh, EndOnly, FinishUpdate, MoveBooked, Offering, RebuildInvite
 from app.shared import time as ttime
@@ -98,6 +99,8 @@ async def _prepare_offering_update(
     time_only = schedule_changed and all(k in ("startTime", "durationMinutes") or codec.text(new[k]) == codec.text(current[k]) for k in SCHEDULE_KEYS)
     move_booked = current["visibility"] == "invite" and time_only
     end_only = schedule_changed and all(k == "endDate" or codec.text(new[k]) == codec.text(current[k]) for k in SCHEDULE_KEYS)
+    if schedule_changed and not end_only:
+        check_ends_by_midnight(to_spec(new))
     if (
         schedule_changed
         and not end_only
@@ -123,6 +126,14 @@ async def _detach_and_regrow(t: Db, provider_id: str, offering_id: str, current:
     overlap_choice: OverlapChoice = {**ch, "ignoreKeptOf": offering_id, "events": True}
     await check_overlaps(t, provider_id, [r["id"] for r in fresh], overlap_choice)
     return len(kept)
+
+
+async def _days_left_out(t: Db, current: Offering, new: Offering) -> set[str]:
+    left_out = await days_taken_out(t, current)
+    if not new["repeatWeekdays"] and (current["repeatWeekdays"] or new["startDate"] != current["startDate"]):
+        left_out.discard(new["startDate"])
+        await t.query(repo.DELETE_SKIP_SQL, [current["id"], new["startDate"]])
+    return left_out
 
 
 async def _booked_before(t: Db, offering_id: str, schedule_changed: bool) -> list[SessionView]:
@@ -199,7 +210,7 @@ async def apply_offering_update(
 
     await t.query(ADVISORY_LOCK, [provider_id])
     since = (await t.query(repo.CLOCK_SQL, []))[0]["since"]
-    skip_days, before = await cancelled_days(t, current), await _booked_before(t, offering_id, schedule_changed)
+    skip_days, before = await _days_left_out(t, current, new), await _booked_before(t, offering_id, schedule_changed)
     await update_row(
         t,
         "offerings",

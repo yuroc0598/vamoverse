@@ -1570,20 +1570,21 @@ export const listCoachesResponseTransformer = async (data: any): Promise<ListCoa
     return data;
 };
 
+const invitedPlayerSchemaResponseTransformer = (data: any) => {
+    if (data.holdUntil) {
+        data.holdUntil = new Date(data.holdUntil);
+    }
+    return data;
+};
+
 const offeredPlayerSchemaResponseTransformer = (data: any) => {
     data.heldUntil = new Date(data.heldUntil);
     return data;
 };
 
 const campCardSchemaResponseTransformer = (data: any) => {
+    data.invitedPlayers = data.invitedPlayers.map((item: any) => invitedPlayerSchemaResponseTransformer(item));
     data.offeredPlayers = data.offeredPlayers.map((item: any) => offeredPlayerSchemaResponseTransformer(item));
-    return data;
-};
-
-const invitedPlayerSchemaResponseTransformer = (data: any) => {
-    if (data.holdUntil) {
-        data.holdUntil = new Date(data.holdUntil);
-    }
     return data;
 };
 

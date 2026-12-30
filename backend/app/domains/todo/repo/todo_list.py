@@ -95,9 +95,10 @@ COACH_PHOTOS = """SELECT b.id, u.avatar_url AS photo FROM bookings b JOIN provid
 
 BOOKING_DAYS = 'SELECT b.id, s.starts_at AS "startsAt", o.timezone, o.kind FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id WHERE b.id = ANY($1::text[])'
 
-CLAIM_NAMES = """SELECT b.id, b.player_name AS "playerName" FROM bookings b WHERE b.id = ANY($1::text[])
-     UNION ALL
-     SELECT r.id, r.player_name AS "playerName" FROM event_registrations r WHERE r.id = ANY($2::text[])"""
+CLAIM_NAMES = """SELECT player_name AS "playerName" FROM (
+       SELECT id, player_name, order_position, created_at FROM bookings WHERE id = ANY($1::text[])
+       UNION ALL SELECT id, player_name, order_position, created_at FROM event_registrations WHERE id = ANY($2::text[])
+     ) paid ORDER BY order_position, created_at, id"""
 
 CLAIM_REG_DAYS = f"""SELECT r.id, day AS "startsAt", e.timezone FROM event_registrations r JOIN events e ON e.id = r.event_id
      JOIN event_options o ON o.id = r.option_id,

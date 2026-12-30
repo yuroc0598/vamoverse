@@ -181,14 +181,24 @@ async def students_of(t: Db, offering_id: str) -> list[StudentRef]:
     return await t.query(repo.students_sql(OPEN_SQL), [offering_id, clock.business_now()])
 
 
-async def cancelled_days(db: Db, offering: Mapping[str, Any]) -> set[str]:
+async def days_taken_out(db: Db, offering: Mapping[str, Any]) -> set[str]:
     tz = str(offering["timezone"])
-    return {str(ttime.zoned_parts(c["startsAt"], tz)["date"]) for c in await db.query(repo.CANCELLED_DAYS_SQL, [offering["id"], clock.business_now()])}
+    cancelled = await db.query(repo.CANCELLED_DAYS_SQL, [offering["id"], clock.business_now(), offering["slotsPerDay"] == 1])
+    skipped = [s["date"] for s in await db.query(repo.SKIPS_SQL, [offering["id"]]) if offering["slotsPerDay"] == 1 or s["reason"] == "holiday"]
+    return {*(_day_of(c["startsAt"], tz) for c in cancelled), *skipped, *await _days_removed(db, offering)}
+
+
+async def _days_removed(db: Db, offering: Mapping[str, Any]) -> set[str]:
+    if offering["slotsPerDay"] != 1 or not offering["repeatWeekdays"]:
+        return set()
+    removed = await db.query(repo.REMOVED_DAYS_SQL, [offering["id"], clock.business_now()])
+    days = {_day_of(r["startsAt"], str(offering["timezone"])) for r in removed}
+    return {day for day in days if expand(to_spec(offering), day, day)}
 
 
 async def generate_sessions(db: Db, offering: Offering, from_: str, through: str, skip_days: set[str] | None = None) -> int:
     now = clock.ms(clock.business_now())
-    skip = skip_days if skip_days is not None else await cancelled_days(db, offering)
+    skip = skip_days if skip_days is not None else await days_taken_out(db, offering)
     kept_days = {
         str(ttime.zoned_parts(k["startsAt"], offering["timezone"])["date"]) for k in await db.query(repo.KEPT_DAYS_SQL, [offering["id"], clock.business_now()])
     }

@@ -213,7 +213,7 @@ describe('sessionRow', () => {
 
   it('an invite reads only its status, above booked, and the row still opens the class', () => {
     const hold = 'Confirm by Thu, Dec 3 at 4 PM.'
-    const inv = (playerId: string, name: string) => ({ playerId, name, bookingId: `bkg_${playerId}`, inviteLink: `/b/bkg_${playerId}`, holdUntil: null, holdText: hold })
+    const inv = (playerId: string, name: string) => ({ playerId, name, bookingId: `bkg_${playerId}`, registrationId: null, inviteLink: `/b/bkg_${playerId}`, holdUntil: null, holdText: hold })
     const maya = card({ invited: true, invitedPlayers: [inv('ply_maya', 'Maya Chen')] })
     expect(sessionRow(maya, []).status).toBe('Invited')
     expect(sessionRow(maya, []).lines).toEqual(['Group lesson · weekly · up to 6 players', 'Thu 6 PM · NTRP 2.0–3.0', 'Maria Lopez · $30'])
@@ -222,6 +222,9 @@ describe('sessionRow', () => {
     expect(sessionRow(card({ invited: true, invitedPlayers: [inv('ply_noah', 'Noah Kim'), inv('ply_leo', 'Leo Kim')] }), ['ply_noah', 'ply_leo']).status).toBe('Noah and Leo are invited')
     expect(sessionRow(card({ booked: true, enrolled: [{ playerId: 'ply_noah', name: 'Noah Kim' }], invited: true, invitedPlayers: [inv('ply_leo', 'Leo Kim')] }), ['ply_noah', 'ply_leo']).status).toBe('Leo is invited')
     expect(sessionRow(card({ invited: true, invitedPlayers: [] })).status).toBe('4 spots left')
+    const camp = { kind: 'camp', sessionId: null, eventId: 'evt_1', spotsText: 'Full · waitlist' } as const
+    expect(sessionRow(card(camp), []).status).toBe('Full · waitlist')
+    expect(sessionRow(card({ ...camp, invited: true, invitedPlayers: [{ ...inv('ply_maya', 'Maya Chen'), bookingId: null, registrationId: 'reg_1' }] }), []).status).toBe('Invited')
   })
 
   it('only open slots stay in the list: a booked lesson is never offered as new', () => {

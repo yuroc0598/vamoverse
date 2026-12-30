@@ -80,9 +80,9 @@ ENROLLED_EVENTS_SQL = """SELECT r.event_id AS "id", r.player_id AS "playerId", C
 
 
 HELD_EVENT_SPOTS_SQL = f"""SELECT r.event_id AS "id", r.player_id AS "playerId", COALESCE(p.display_name, r.player_name) AS name,
-   r.id AS "registrationId", r.offer_expires_at AS "heldUntil"
-  FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id
-  WHERE r.event_id = ANY($1) AND r.player_id = ANY($2) AND (r.status = 'offered' OR {opened_spot_sql()}) AND r.offer_expires_at > now()
+   r.id AS "registrationId", r.offer_expires_at AS "heldUntil", e.timezone, (r.status = 'offered' OR {opened_spot_sql()}) AS opened
+  FROM event_registrations r JOIN events e ON e.id = r.event_id LEFT JOIN players p ON p.id = r.player_id
+  WHERE r.event_id = ANY($1) AND r.player_id = ANY($2) AND r.status IN ('offered','invited') AND r.offer_expires_at > now()
   ORDER BY name, r.player_id"""
 
 

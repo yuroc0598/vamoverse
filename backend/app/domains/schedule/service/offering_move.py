@@ -16,6 +16,7 @@ from app.domains.bookings.service.cancelling import cancel_session
 from app.domains.bookings.service.links import booking_path
 from app.domains.bookings.service.moves import mark_moved_by_coach, record_moved_from
 from app.domains.bookings.service.records import lock_session
+from app.domains.bookings.service.request_offers import check_midnight
 from app.domains.chat.service.group_events import post_group_court_changed
 from app.domains.notifications.service.outbox import enqueue
 from app.domains.schedule.repo import offering_edit as repo
@@ -78,17 +79,16 @@ async def _take_out(t: Db, provider_id: str, gone: list[SeriesDate]) -> tuple[li
     return cancelled, effects
 
 
-async def _shift_dates(t: Db, provider_id: str, dates: list[SeriesDate], placed: dict[str, PlacedDate], choice: OverlapChoice) -> dict[str, datetime]:
+async def _shift_dates(t: Db, dates: list[SeriesDate], placed: dict[str, PlacedDate], tz: str) -> dict[str, datetime]:
     before = {date["id"]: date for date in dates}
     moving = [id for id, date in placed.items() if clock.ms(date["startsAt"]) != clock.ms(before[id]["startsAt"])]
     longer = [id for id, date in placed.items() if clock.ms(date["endsAt"]) != clock.ms(before[id]["endsAt"])]
     await t.query(repo.OUT_OF_THE_WAY_SQL, [moving])
     for id in dict.fromkeys([*moving, *longer]):
         date = placed[id]
+        check_midnight(date["startsAt"], date["endsAt"], tz)
         await t.query(repo.PLACE_DATE_SQL, [id, date["startsAt"], date["endsAt"], date["originalStartsAt"], date["detached"]])
     moved = {id: date["startsAt"] for id, date in placed.items() if before[id]["booked"] and id in {*moving, *longer}}
-    if moved:
-        await check_overlaps(t, provider_id, list(moved.keys()), choice)
     await record_moved_from(t, {id: before[id]["startsAt"] for id in moved if id in moving})
     await mark_moved_by_coach(t, list(moved.keys()))
     for id in moved:
@@ -172,14 +172,14 @@ async def move_public_series(t: Db, provider_id: str, current: Offering, new: Of
     if not coming and (not dates or len(placed) < len(dates)):
         raise fail.bad_request("That schedule has no upcoming dates. Check the start date, days, and end date.", {"reason": "no_upcoming_dates"})
     cancelled, effects = await _take_out(t, provider_id, [date for date in dates if date["id"] not in placed])
-    moved = await _shift_dates(t, provider_id, dates, placed, choice)
+    moved = await _shift_dates(t, dates, placed, tz)
     regenerated = await get_offering(t, current["id"])
     assert regenerated is not None
     today = ttime.today_in(tz, now)
     kept_days = {_day_in(date["startsAt"], tz) for date in placed.values()}
     await generate_sessions(t, regenerated, today, ttime.add_days(today, GENERATION_HORIZON_DAYS), skip_days | kept_days)
     idle = await t.query(repo.idle_sql(OPEN_SQL), [current["id"], now])
-    skipped = await check_overlaps(t, provider_id, [date["id"] for date in idle], cast("OverlapChoice", {**choice, "events": True}))
+    skipped = await check_overlaps(t, provider_id, [date["id"] for date in idle], cast("OverlapChoice", {**choice, "events": True}), list(moved))
     await t.query(CANCEL_SERIES_SQL, [skipped])
     told = await _tell_move(t, current, new, families, dates, session_of, moved, cancelled)
     return {

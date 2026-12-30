@@ -14,13 +14,14 @@ from app.domains.bookings.service.booking_updates import post_booking_moved_upda
 from app.domains.bookings.service.moves import notify_court_changed, notify_session_moved
 from app.domains.bookings.service.place_moved import record_new_place
 from app.domains.bookings.service.records import lock_session
+from app.domains.bookings.service.request_offers import check_midnight
 from app.domains.bookings.service.waitlist_preview import moving_in
 from app.domains.chat.service.group_events import post_group_court_changed, post_group_lesson_moved
 from app.domains.coaches.service.courts import get_court
 from app.domains.schedule.repo import commands as command_repo
 from app.domains.schedule.repo import session_edit as repo
 from app.domains.schedule.service.move_preview import booked_in, change_text, move_preview
-from app.domains.schedule.service.offerings import LEVEL_RANGES, generate_sessions, get_offering, require_own_offering
+from app.domains.schedule.service.offerings import LEVEL_RANGES, days_taken_out, generate_sessions, get_offering, require_own_offering
 from app.domains.schedule.service.overlap import check_overlaps
 from app.domains.schedule.service.recurrence import GENERATION_HORIZON_DAYS
 from app.domains.schedule.service.sessions import get_session, require_own_session
@@ -104,11 +105,12 @@ async def _switch_repeat(db: Db, offering: Offering, current: SessionView, repea
         every_date = str(every["date"])
         every_time = str(every["time"])
         weekday = date(int(every_date[0:4]), int(every_date[5:7]), int(every_date[8:10])).isoweekday() % 7
+        left_out = await days_taken_out(db, offering)
         await db.query(repo.SET_WEEKLY_SQL, [offering["id"], [weekday], every_date, every_time[:5]])
         next = await get_offering(db, offering["id"])
         assert next is not None
         today = ttime.today_in(next["timezone"], clock.business_now())
-        created = await generate_sessions(db, next, today, ttime.add_days(today, GENERATION_HORIZON_DAYS))
+        created = await generate_sessions(db, next, today, ttime.add_days(today, GENERATION_HORIZON_DAYS), left_out)
         if not created:
             raise fail.bad_request("That schedule has no upcoming dates. Check the start date and end date.", {"reason": "no_upcoming_dates"})
     else:
@@ -171,6 +173,8 @@ async def update_session(db: Db, provider_id: str, session_id: str, changes: Upd
     starts_at, ends_at, moved = _move_bounds(current, changes)
     if moved and clock.ms(starts_at) <= clock.ms(clock.business_now()):
         raise fail.bad_request("Pick a time in the future.")
+    if moved:
+        check_midnight(starts_at, ends_at, current["timezone"])
     if moved and not allow_move and await maybe_one(db, repo.OPEN_BOOKING_SQL, [current["id"], list(OPEN_STATUSES)]):
         raise fail.conflict(MOVE_COPY["needPreview"], {"reason": "move_needed", "preview": "session", "id": current["id"]})
     if moved and await maybe_one(db, repo.TAKEN_AT_SQL, [current["offeringId"], starts_at, current["id"]]):
@@ -257,7 +261,6 @@ async def apply_session_update(t: Db, provider_id: str, session_id: str, changes
         recheck: OverlapChoice = {
             "allowOverlap": changes.allow_overlap,
             "removeEmpty": changes.remove_empty,
-            "allowBookedOverlap": changes.allow_overlap,
         }
         await check_overlaps(t, provider_id, [result["session"]["id"]], recheck)
     if result["moved"]:
