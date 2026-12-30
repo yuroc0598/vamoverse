@@ -2324,13 +2324,18 @@ const MY_STUDENTS = { a: ['Maya Chen', 'Ken Ito', 'Sarah Patel', 'Noah Kim (pare
 const NAME2ID = { 'Maya Chen': 'maya', 'Ken Ito': 'ken', 'Sarah Patel': 'sarah', 'Noah Kim': 'noah', 'Leo Kim': 'leo', 'Ava Patel': 'ava' };
 let addN = 0;
 const vvRate = (re) => (PROS.find((x) => x.key === PKEY[S.pid])?.prices.find(([k]) => re.test(k))?.[1] || '').replace(/^\$([\d.,]+)[\s\S]*$/, '$1');
-/* The ages of the slider: 1 is no lower limit, 18+ is no upper one. */
-const vvAgeRange = (a) => a && (a.lo > 1 || a.hi < 18) ? [a.lo > 1 ? a.lo : 0, a.hi < 18 ? a.hi : 99] : null;
+/* The two ages of a class, typed as in a camp and a tournament. An empty field is no limit on that side, so 18 and empty are two things. 1 and 99 are no limit either. A number over 99 stays as it was typed. */
+const vvAgeTyped = (v) => String(v ?? '').trim();
+const vvAgeRange = (f) => { const a = +vvAgeTyped(f._amin), b = +vvAgeTyped(f._amax), r = [a > 1 ? a : 0, b || (a > 99 ? Infinity : 99)]; return r[0] || r[1] !== 99 ? r : null; };
+const vvAgeWrong = (f) => { const a = vvAgeTyped(f._amin), b = vvAgeTyped(f._amax); return [a, b].some((v) => v && !/^[1-9]\d*$/.test(v)) || !!a && !!b && +b < +a; };
+const vvAgeFields = (f) => `<div class="camp-pair">${[['min', 'Min age (optional)'], ['max', 'Max age (optional)']].map(([k, l]) => `<div class="fld"><label for="class-${k}">${l}</label><input id="class-${k}" type="text" inputmode="numeric" value="${esc(f['_a' + k] || '')}" oninput="S.form._a${k}=this.value" onchange="S.form._a${k}=this.value"></div>`).join('')}</div>`;
+/* The ages a class has now. A class for adults without written ages is 18 and up. */
+const vvAgesNow = (s) => { const x = SESS.find((x) => x.key === s.key); return vvAgesOf(s) || (x?.adults && !x.kids ? [18, 99] : null); };
 const vvWhoFits = (ages) => ({ ages, kids: !!ages && ages[1] < 18, adults: !!ages && ages[0] >= 18, all: !ages || ages[0] < 18 && ages[1] >= 18 });
 function vvSetClass(key, f) {
   const s = SERKEY[key], x = SESS.find((x) => x.key === key), name = vvAsIs((f._cname || '').trim()) || 'Group lesson'; if (!s) return;
   if (vvClean(name) !== vvClean(s.what)) vvRename(key, name);
-  const ages = JSON.stringify(f.vv62Age || null) === f._age0 ? undefined : vvAgeRange(f.vv62Age), was = vvLevelOf(s), level = f.level === undefined ? was : vvAsIs(f.level.trim()) || 'Any level';
+  const ages = JSON.stringify(vvAgeRange(f)) === JSON.stringify(vvAgesNow(s)) ? undefined : vvAgeRange(f), was = vvLevelOf(s), level = f.level === undefined ? was : vvAsIs(f.level.trim()) || 'Any level';
   if (ages === undefined && vvClean(level) === vvClean(was)) return;
   for (const o of [s, x]) if (o && ages !== undefined) Object.assign(o, vvWhoFits(ages));
   s.level = level; if (x) x.level = vvLevelLine(vvAgesOf(s), level);
@@ -2339,7 +2344,7 @@ function vvSetClass(key, f) {
 const vvLevelOf = (s) => s.level || SESS.find((x) => x.key === s.key)?.level || 'Any level', vvLevelLine = (ages, level) => [ages ? vvAgesText(ages) : '', level].filter(Boolean).join(' · ');
 /* A class that was just published: anyone can find it in Play, book it and write in its chat. */
 function vvNewClass(ns, f) {
-  const who = vvWhoFits(vvAgeRange(f.vv62Age)), level = vvAsIs((f.level || '').trim()) || 'Any level', t = tmr(ns.start, ns.end);
+  const who = vvWhoFits(vvAgeRange(f)), level = vvAsIs((f.level || '').trim()) || 'Any level', t = tmr(ns.start, ns.end);
   Object.assign(ns, who, { level }); SERKEY[ns.key] = ns; if (!SER.includes(ns)) SER.push(ns);
   SESS.push({ key: ns.key, pro: ns.coach, title: ns.what, when: ns.days ? `${WDL[ns.days[0]]}s ${t}` : `${dShort(ns.dates[0])} · ${t}`, level: vvLevelLine(who.ages, level), kind: 'Group', ...who, left: `${ns.cap} spots left`, price: ns.price, day: WD[dow(f.day)], time: ns.start < 720 ? 'Morning' : ns.start < 1020 ? 'Afternoon' : 'Evening' });
   vvSeriesChat(ns, f._repeat ? f : {});
@@ -2364,7 +2369,7 @@ function vvAskPicked(id, names) {
 }
 /* Something in the form that can’t be sent like this, in one sentence. */
 function vvClassIssue(f) {
-  const s = { key: '', kind: 'group', ...vvWhoFits(vvAgeRange(f.vv62Age)) }, names = f._forMulti || [], cap = Number(f.spots) || 6; let n = 0;
+  const s = { key: '', kind: 'group', ...vvWhoFits(vvAgeRange(f)) }, names = f._forMulti || [], cap = Number(f.spots) || 6; let n = 0;
   for (const name of names) {
     const ks = vvPickedKeys(s, name), kid = Object.keys(STU).find((k) => STU[k].parent === name);
     if (vvShutOut(name)) return `You can’t invite ${firstName(name)}. Nothing was sent.`;
@@ -2386,7 +2391,6 @@ SCR.form = (c) => {
   if (S.form._ctx !== ctx) S.form = { _ctx: ctx };
   const s = c.key ? booking?.s||SERKEY[c.key] : null, hit = P().plus === 'hitter'||c.createKind==='hitting', f = S.form;
   const event = !!s && vvIsEvent({ s });
-  if (s && !f.vv62Age) { const a = vvAgesOf(s); if (a) f.vv62Age = { lo: a[0], hi: Math.min(18, a[1]) }; }
   if (f._for === undefined) { f._for = c.forName || ''; f._type = s ? { private: 'Private', group: 'Group', hitting: 'Paid hitting', camp: 'Group' }[s.kind] : (hit ? 'Paid hitting' : c.createKind==='group'?'Group':'Private'); f._repeat = s ? !s.dates : false; f._kids = s ? isKidSer(s) : false; f._len = s ? s.end - s.start : (hit ? 90 : 60); f.day = s ? (s.dates ? s.dates[0] : datesOf(s).find((d) => d > TODAY)) : (c.day || '2026-12-03'); f.time = s ? `${pad2(Math.floor(s.start / 60))}:${pad2(s.start % 60)}` : (c.time || '19:00'); f.price = s ? String(s.price) : vvRate(hit ? /hitting/i : c.createKind==='group' ? /group/i : /private/i) || (hit ? '60' : c.createKind==='group'?'55':'90'); f.where = s ? s.where : FTC; if (s && !booking) { const r = vvRuns(s.key), x = r && (s.dates ? r.all[0] : r.all.find((y) => !r.odd.includes(y)) || r.all[0]); if (x) Object.assign(f, { day: x.date, time: `${pad2(Math.floor(r.start / 60))}:${pad2(r.start % 60)}`, _len: r.end - r.start, where: r.where }); f._was = { day: f.day, time: f.time, len: f._len, where: f.where }; } if(c.slot){f._len=c.slot.en-c.slot.st;f.price=String(c.slot.price);f.where=c.slot.court||f.where;} }
   if(booking&&f._booking!==booking.id){
     f._booking=booking.id;f._saw=vvStamp(booking);f._plain=vvStamp(booking,false);f.day=booking.date;f.time=pad2(Math.floor(booking.start/60))+':'+pad2(booking.start%60);f._len=booking.end-booking.start;f.where=booking.s.where;
@@ -2394,9 +2398,8 @@ SCR.form = (c) => {
   if (!s && !c.time && f._fresh === undefined) { f._fresh = true; const busy = (t) => { const [h, m] = t.split(':').map(Number), a = h * 60 + m; return vvWithGhosts(S.pid).some((x) => x.date === f.day && !x.cancelled && x.start < a + f._len && a < x.end); }; f.time = ['17:00', '18:00', '19:00', '16:00', '20:00', '10:00', '09:00', '12:00'].find((t) => !busy(t)) || f.time; }
   const klass = !event && f._type === 'Group', many = klass && !!s && (!!s.days || vvComing(s.key).length > 1), at1 = s && SESS.find((x) => x.key === s.key);
   if (klass && f._cname === undefined) f._cname = s && s.what !== 'Group lesson' ? vvClean(s.what) : '';
-  if (klass && s && !f.vv62Age && at1?.adults && !at1.kids) f.vv62Age = { lo: 18, hi: 18 };
-  if (klass && s && f._age0 === undefined) { f.vv62Age ??= { lo: 1, hi: 18 }; f._age0 = JSON.stringify(f.vv62Age); }
-  const nameField = () => fld('Class name (optional)', f._cname, 'Group lesson', '_cname'), levelAges = () => fld('Level', f.level ?? (s ? vvLevelOf(s) : ''), 'Any level', 'level') + sec('Ages') + segRow([['Adults', () => { f._kids = false; }, !f._kids], ['Kids only', () => { f._kids = true; }, f._kids]]);
+  if (klass && f._amin === undefined) { const a = s && vvAgesNow(s); f._amin = a && a[0] > 1 ? String(a[0]) : ''; f._amax = a && a[1] !== 99 && a[1] < Infinity ? String(a[1]) : ''; }
+  const nameField = () => fld('Class name (optional)', f._cname, 'Group lesson', '_cname'), levelAges = () => fld('Level', f.level ?? (s ? vvLevelOf(s) : ''), 'Any level', 'level') + (klass ? vvAgeFields(f) : sec('Ages') + segRow([['Adults', () => { f._kids = false; }, !f._kids], ['Kids only', () => { f._kids = true; }, f._kids]]));
   const types = booking||hit||c.createKind||c.key ? [] : ['Private', 'Group'];
   let b = types.length ? sec('Type') + segRow(types.map((t) => [t, () => { f._type = t; }, f._type === t])) : (booking && !event ? para(`Type: ${{ private: 'Private', group: 'Group', hitting: 'Paid hitting', camp: 'Camp', tournament: 'Tournament' }[booking.s.kind] || 'Private'}.`, true) : '');
   if (klass && !(booking && many)) b += nameField();
@@ -2417,6 +2420,7 @@ SCR.form = (c) => {
   if(c.key&&!booking&&prev?.s!=='entry')b+=para(`Changes apply to every coming ${event?'day':'date'}. For a new time or place, Save asks for the reason. Then move the ${event?'days':'dates'} now, or ask everyone first.`,true);
   if(booking&&s.roster.length){const who=vvPayer(s.roster[0]);b+=booking.state==='invite'?para(`${who} hasn’t answered yet, so the invite changes at once. For a new time or place, Save asks for the reason.`,true):vvIsGroup(booking)?para(`For a new time or place, Save asks for the reason. Then move the ${event?booking.s.kind==='camp'?'day':'tournament':'class'} now, or ask everyone first.`+(vvWaiting(booking)?' It replaces the request that is waiting.':''),true):para(`A new time or place needs ${who}’s yes first.${vvWaiting(booking)?' It replaces the request that is waiting.':''}`,true)+vvIfNo(who,vvNoun(booking),'_ifNo');}
   b += btn(c.key ? 'Save' : f._for ? 'Send invite' : 'Publish', function save() {
+    if (klass && vvAgeWrong(f)) return toast('Check the age range.');
     if (f._type==='Group' && f.spots!==undefined && (!Number.isInteger(Number(f.spots))||Number(f.spots)<2)) return toast('Add at least 2 players.');
     if (booking && f.spots!==undefined && Number(f.spots)!==s.cap && Number(f.spots)<vvSeats(booking).least) { const q=vvSeats(booking), hold=q.held+q.invited; return toast(hold ? `${q.booked} booked and ${hold} offered or invited, so the limit can’t go below ${q.least}.` : `${q.booked} players are booked, so the limit can’t be lower.`); }
     // Fix round: event-details Edit validates the price before any mutation,
@@ -4677,7 +4681,8 @@ function bookSheet(pkey, what, when, sess, slot) {
   const who = parent ? [...obKidNames(), 'Me'] : ['Me'];
   const hasMe = (w, d) => !!vvDateOf(sess?.key, d)?.s.roster.includes(vvPlayerKey(w, pkey)), myWait = (w, d) => (ITEMS[S.pid] || []).find((y) => y.state === 'wait' && !y.cancelled && vvKey(y) === vvKey(vvDateOf(sess?.key, d)) && vvStudent(y) === vvPlayerKey(w, pkey));
   const myInvite = (w, d) => vvMyInvites(vvDateOf(sess?.key, d)).find((y) => vvStudent(y) === vvPlayerKey(w, pkey));
-  const why = (w) => { if (weekly && coming.length && (w === 'Me' ? !sess.kids : sess.kids && fitsKid(sess, w.toLowerCase()))) { const all = S.form.rep === 'all', days = coming.slice(0, all ? 99 : 1).map(vvTok), it = !all && myWait(w, days[0]), inv = !all && myInvite(w, days[0]), asked = !all && w === 'Me' && vvMyAsk(sess.key, coming[0]); if (asked && asked.state === 'open' && !vvAskNews(asked)) return `Asked · waiting for ${firstName(p.name)}`; if (inv) return `Invited · held until ${vvAt(vvInviteUntil(inv))}`; if (it) return vvMyOffer(it) ? `Offered · held until ${vvOfferEnds(it)}` : `On the waitlist · #${vvWaitPos(it)}`; if (days.every((d) => hasMe(w, d))) return all ? 'Already booked for every date.' : 'Already booked for this date.'; if (all && days.every((d) => taken(w, d))) return 'Already booked, invited or on the waitlist for every date.'; if (w !== 'Me') return null; } if (w === 'Me' && parent && !sess && !hit) return 'Private lessons are for kids \u2014 pick a child.'; if (!sess || !sess.kids) return w === 'Me' && sess && sess.kids ? 'This one is kids only.' : null; if (w === 'Me') return 'This one is kids only.'; const k = w.toLowerCase(); if (!fitsKid(sess, k)) return `${w} is ${(obKidAge(k) ?? KID_AGE[k])}; this one is for ${vvAgesText(sess.ages).replace(/^A/, 'a')}.`; if (kidIn(sess, k)) return `${w} is already in this.`; return null; };
+  const wrongAge = (w) => { const k = w.toLowerCase(), age = w === 'Me' || !sess?.all || !sess.ages ? undefined : obKidAge(k) ?? KID_AGE[k]; return age !== undefined && !fitsKid(sess, k) ? `${w} is ${age}; this one is for ${vvAgesText(sess.ages).replace(/^A/, 'a')}.` : ''; };
+  const why = (w) => { const no = wrongAge(w); if (no) return no; if (weekly && coming.length && (w === 'Me' ? !sess.kids : sess.kids && fitsKid(sess, w.toLowerCase()))) { const all = S.form.rep === 'all', days = coming.slice(0, all ? 99 : 1).map(vvTok), it = !all && myWait(w, days[0]), inv = !all && myInvite(w, days[0]), asked = !all && w === 'Me' && vvMyAsk(sess.key, coming[0]); if (asked && asked.state === 'open' && !vvAskNews(asked)) return `Asked · waiting for ${firstName(p.name)}`; if (inv) return `Invited · held until ${vvAt(vvInviteUntil(inv))}`; if (it) return vvMyOffer(it) ? `Offered · held until ${vvOfferEnds(it)}` : `On the waitlist · #${vvWaitPos(it)}`; if (days.every((d) => hasMe(w, d))) return all ? 'Already booked for every date.' : 'Already booked for this date.'; if (all && days.every((d) => taken(w, d))) return 'Already booked, invited or on the waitlist for every date.'; if (w !== 'Me') return null; } if (w === 'Me' && parent && !sess && !hit) return 'Private lessons are for kids \u2014 pick a child.'; if (!sess || !sess.kids) return w === 'Me' && sess && sess.kids ? 'This one is kids only.' : null; if (w === 'Me') return 'This one is kids only.'; const k = w.toLowerCase(); if (!fitsKid(sess, k)) return `${w} is ${(obKidAge(k) ?? KID_AGE[k])}; this one is for ${vvAgesText(sess.ages).replace(/^A/, 'a')}.`; if (kidIn(sess, k)) return `${w} is already in this.`; return null; };
   const adultOnly = (w) => sess && sess.adults && !sess.kids && w !== 'Me' ? 'This one is for adults.' : null;
   const canAny = () => who.some((w) => !why(w) && !adultOnly(w));
   const dateLine = `${when}${slot ? ' · ' + tmr(slot.st, slot.en) : ''}${sess && SERKEY[sess.key] && !weekly && !sess.unit ? ` · next ${dShort(datesOf(SERKEY[sess.key]).find((d) => d > TODAY))}` : ''}`;
@@ -9985,7 +9990,7 @@ function r7InviteOptions(k){
   const o=vvComing(s.key)[0];if(o?o.s.roster.includes(k)||o.s.wait?.includes(k)||vvInvited(o).includes(k)||!vvSeats(o).free:s.roster.length>=s.cap)return false;
   if(vvIsEvent({s}))return !vvNotFor(s,k);
   const audience=SESS.find(x=>x.key===s.key),ages=audience?.ages||s.ages;
-  return !(audience?.adults&&child)&&(!(audience?.kids||s===r7JuniorOpen||isKidSer(s))||child)&&(!ages||age>=ages[0]&&age<=ages[1]);
+  return !(audience?.adults&&child)&&(!(audience?.kids||s===r7JuniorOpen||isKidSer(s))||child)&&(!ages||!child||age>=ages[0]&&age<=ages[1]);
  }).map(s=>[s.key,s])).values()]
  .map(s=>({s,d:vvComing(s.key)[0]?.date??next(s)})).filter(({s,d})=>d&&![...r7CoachInvitations.values()].some(x=>x.coach===S.pid&&x.k===k&&x.offering?.key===s.key&&x.state==='pending'&&(vvInviteOcc(x)?vvInviteOcc(x)===vvComing(s.key)[0]:x.d===d))).sort((a,b)=>a.d.localeCompare(b.d)||a.s.start-b.s.start);
 }
@@ -12244,7 +12249,7 @@ V.suggest = function () {
   const q = (V.q || '').trim(), ql = q.toLowerCase(), digits = q.replace(/\D/g, '');
   const taken = new Set(it.s.roster.concat(it.s.wait || []).concat(vvInvited(it)));
   const found = (S.pid === 'a' ? ALEX_STU : lessonRoster().map((p) => p.k)).filter((r) => !taken.has(r) && STU[r] && !vvShutOut(STU[r].parent || STU[r].name) && (vvNameNow(STU[r].name).toLowerCase().includes(ql) || vvNameNow(STU[r].parent || '').toLowerCase().includes(ql)));
-  const no = (r) => vvIsEvent(it) ? vvNotFor(it.s, r) : '', pool = found.filter((r) => !no(r)), out = !q ? '' : found.filter(no).slice(0, 3).map((r) => `<div class="p">${esc(/^This/.test(no(r)) ? `${STU[r].name}: ${no(r).replace(/^T/, 't')}` : no(r))}</div>`).join('');
+  const no = (r) => vvIsEvent(it) || it.s.kind === 'group' ? vvNotFor(it.s, r) : '', pool = found.filter((r) => !no(r)), out = !q ? '' : found.filter(no).slice(0, 3).map((r) => `<div class="p">${esc(/^This/.test(no(r)) ? `${STU[r].name}: ${no(r).replace(/^T/, 't')}` : no(r))}</div>`).join('');
   let h = '';
   let capNote = '', fullSt = false;
   { const capN = it.s.cap, rosN = it.s.roster.length, waitN = (it.s.wait || []).length;
@@ -12259,7 +12264,7 @@ V.suggest = function () {
   else if (full10) h = `<div class="vved-card"><div class="av" aria-hidden="true">#</div><div class="vved-m"><b>Text an invite to ${esc(tel)}</b><small>${fullSt ? (vvSeats(it).held ? 'The open spots are offered to the waitlist. Raise the player limit in Edit first.' : 'Full. Raise the player limit in Edit first.') : `They get a link to join ${esc(it.s.what)}.`}</small></div><button class="vved-add" ${fullSt ? 'disabled' : ''} onclick="VVED.invitePhone()">Send text</button></div>`;
   box.innerHTML = h;
 };
-V.invite = function (r) { const it = findItem(S.pid, curScr().id); if (!it) return; if (!r7InviteTargets([r]).length) { toast(`You can’t invite ${firstName(STU[r].parent || STU[r].name)}. Nothing was sent.`); return render(); } if (!vvSeats(it).free) return toast(vvSeats(it).held ? vvHeldText(vvSeats(it).held) : 'Full. Raise the player limit in Edit first.'); r7SendInviteNow(r, { offering: it.s, d: it.date, st: it.start, en: it.end, price: vvIsEvent(it) ? vvOnDays(it.s).each : it.s.price, court: it.s.where }, true); V.q = ''; toast(`Invite sent to ${firstName(STU[r].parent || STU[r].name)}.`); render(); };
+V.invite = function (r) { const it = findItem(S.pid, curScr().id); if (!it) return; if (!r7InviteTargets([r]).length) { toast(`You can’t invite ${firstName(STU[r].parent || STU[r].name)}. Nothing was sent.`); return render(); } const no = it.s.kind === 'group' ? vvNotFor(it.s, r) : ''; if (no) { toast(/^This/.test(no) ? `${STU[r].name}: ${no.replace(/^T/, 't')}` : no); return render(); } if (!vvSeats(it).free) return toast(vvSeats(it).held ? vvHeldText(vvSeats(it).held) : 'Full. Raise the player limit in Edit first.'); r7SendInviteNow(r, { offering: it.s, d: it.date, st: it.start, en: it.end, price: vvIsEvent(it) ? vvOnDays(it.s).each : it.s.price, court: it.s.where }, true); V.q = ''; toast(`Invite sent to ${firstName(STU[r].parent || STU[r].name)}.`); render(); };
 /* Somebody without an account, known by the phone number. The invitation is the same as every other one: it waits, holds a spot and can be cancelled. */
 V.texted = (it, tel) => vvInvited(it).some((k) => STU[k]?.name === tel);
 V.invitePhone = function () {
